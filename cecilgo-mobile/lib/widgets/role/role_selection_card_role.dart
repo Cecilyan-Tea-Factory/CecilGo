@@ -46,6 +46,38 @@ class RoleSelectionCard extends StatelessWidget {
               ),
             ],
           ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: Stack(
+              children: [
+                if (t > 0.001)
+                  Positioned.fill(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: FractionallySizedBox(
+                        widthFactor: t,
+                        heightFactor: 1.0,
+                        child: Container(
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                              stops: [0.0, 0.65, 0.78, 1.0],
+                              colors: [
+                                Color(0xFF6EC07E),
+                                Color(0xFF6EC07E),
+                                Color(0x996EC07E),
+                                Colors.white,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         );
       },
     );
