@@ -60,15 +60,17 @@ class _LiveLocationCardState extends State<LiveLocationCard>
               children: [
                 // Grid, route curve, pulsing glow, and delivery van
                 Positioned.fill(
-                  child: AnimatedBuilder(
-                    animation: _pulseController,
-                    builder: (context, _) {
-                      return CustomPaint(
-                        painter: _LiveLocationPainter(
-                          pulseProgress: _pulseController.value,
-                        ),
-                      );
-                    },
+                  child: RepaintBoundary(
+                    child: AnimatedBuilder(
+                      animation: _pulseController,
+                      builder: (context, _) {
+                        return CustomPaint(
+                          painter: _LiveLocationPainter(
+                            pulseProgress: _pulseController.value,
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ),
 

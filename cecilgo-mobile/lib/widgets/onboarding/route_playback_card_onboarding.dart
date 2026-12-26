@@ -57,11 +57,13 @@ class _RoutePlaybackCardState extends State<RoutePlaybackCard> {
                       clipBehavior: Clip.none,
                       children: [
                         Positioned.fill(
-                          child: CustomPaint(
-                            painter: _PlaybackMapPainter(
-                              start: startPt,
-                              current: truckPt,
-                              end: endPt,
+                          child: RepaintBoundary(
+                            child: CustomPaint(
+                              painter: _PlaybackMapPainter(
+                                start: startPt,
+                                current: truckPt,
+                                end: endPt,
+                              ),
                             ),
                           ),
                         ),
@@ -170,7 +172,7 @@ class _RoutePlaybackCardState extends State<RoutePlaybackCard> {
                               ],
                             ),
                             child: Text(
-                              'Transit  38mph',
+                              'Transit 38 km/h',
                               style: GoogleFonts.plusJakartaSans(
                                 color: Colors.white,
                                 fontSize: 10.5,
@@ -253,28 +255,59 @@ class _RoutePlaybackCardState extends State<RoutePlaybackCard> {
                 ),
                 const SizedBox(height: 8),
 
-                // Progress bar (~65% filled in dark green)
+                // Continuous filled progress track + circular scrubber thumb
                 LayoutBuilder(
                   builder: (context, constraints) {
                     final barWidth = constraints.maxWidth;
-                    final fillWidth = (barWidth * _progress).clamp(12.0, barWidth);
-                    return Container(
-                      height: 6,
+                    final fillWidth = (barWidth * _progress).clamp(14.0, barWidth);
+                    const thumbSize = 14.0;
+                    final thumbLeft =
+                        (fillWidth - (thumbSize / 2)).clamp(0.0, barWidth - thumbSize);
+                    return SizedBox(
+                      height: thumbSize,
                       width: barWidth,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE3EAE5),
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                      child: Align(
+                      child: Stack(
                         alignment: Alignment.centerLeft,
-                        child: Container(
-                          width: fillWidth,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF14532D),
-                            borderRadius: BorderRadius.circular(3),
+                        children: [
+                          Container(
+                            height: 6,
+                            width: barWidth,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE3EAE5),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
                           ),
-                        ),
+                          Container(
+                            width: fillWidth,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF14532D),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                          Positioned(
+                            left: thumbLeft,
+                            child: Container(
+                              width: thumbSize,
+                              height: thumbSize,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF14532D),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 2.5,
+                                ),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0x280A4924),
+                                    blurRadius: 6,
+                                    offset: Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     );
                   },
