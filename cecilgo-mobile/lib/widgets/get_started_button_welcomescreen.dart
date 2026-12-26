@@ -52,16 +52,12 @@ class _GetStartedButtonState extends State<GetStartedButton>
     super.dispose();
   }
 
-  void _handleTapDown(TapDownDetails _) {
-    _controller.forward();
-  }
-
-  void _handleTapUp(TapUpDetails _) {
-    _controller.reverse();
-  }
-
-  void _handleTapCancel() {
-    _controller.reverse();
+  void _handleHighlightChanged(bool highlighted) {
+    if (highlighted) {
+      _controller.forward();
+    } else {
+      _controller.reverse();
+    }
   }
 
   void _handleTap() {
@@ -72,7 +68,7 @@ class _GetStartedButtonState extends State<GetStartedButton>
   @override
   Widget build(BuildContext context) {
     final buttonWidth =
-        (MediaQuery.sizeOf(context).width * 0.68).clamp(200.0, 270.0);
+        (MediaQuery.sizeOf(context).width * 0.64).clamp(190.0, 248.0);
 
     return AnimatedBuilder(
       animation: _controller,
@@ -85,7 +81,7 @@ class _GetStartedButtonState extends State<GetStartedButton>
           scale: _scaleAnimation.value,
           child: Container(
             width: buttonWidth,
-            height: 56,
+            height: 50,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(28),
               boxShadow: [
@@ -112,11 +108,9 @@ class _GetStartedButtonState extends State<GetStartedButton>
         color: Colors.transparent,
         child: InkWell(
           onTap: _handleTap,
-          onTapDown: _handleTapDown,
-          onTapUp: _handleTapUp,
-          onTapCancel: _handleTapCancel,
+          onHighlightChanged: _handleHighlightChanged,
           borderRadius: BorderRadius.circular(28),
-          splashFactory: InkSparkle.splashFactory,
+          splashFactory: InkRipple.splashFactory,
           splashColor: CecilGoColors.buttonBorderGold.withValues(alpha: 0.28),
           highlightColor: CecilGoColors.buttonHighlight.withValues(alpha: 0.35),
           child: Center(
@@ -124,7 +118,7 @@ class _GetStartedButtonState extends State<GetStartedButton>
               'Get Started',
               style: GoogleFonts.plusJakartaSans(
                 color: Colors.white,
-                fontSize: 19,
+                fontSize: 17,
                 fontWeight: FontWeight.w600,
                 letterSpacing: -0.2,
               ),

@@ -15,8 +15,10 @@ class CecilGoLogoMark extends StatelessWidget {
     return Image.asset(
       'assets/images/cecilgo_logo.png',
       width: width,
+      cacheWidth: 480,
+      gaplessPlayback: true,
       fit: BoxFit.contain,
-      filterQuality: FilterQuality.high,
+      filterQuality: FilterQuality.medium,
       errorBuilder: (context, error, stackTrace) {
         return CustomPaint(
           size: Size(width, width * 1.38),
