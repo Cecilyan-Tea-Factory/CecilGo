@@ -64,7 +64,7 @@ class _ContinueRoleButtonState extends State<ContinueRoleButton>
           scale: _scale.value,
           child: Container(
             width: double.infinity,
-            height: 56,
+            height: 48,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(999),
               boxShadow: [
@@ -89,15 +89,19 @@ class _ContinueRoleButtonState extends State<ContinueRoleButton>
                 child: Material(
                   color: Colors.transparent,
                   child: InkWell(
-                    onTapDown: (_) => _controller.forward(),
-                    onTapUp: (_) => _controller.reverse(),
-                    onTapCancel: () => _controller.reverse(),
+                    onHighlightChanged: (highlighted) {
+                      if (highlighted) {
+                        _controller.forward();
+                      } else {
+                        _controller.reverse();
+                      }
+                    },
                     onTap: () {
                       HapticFeedback.lightImpact();
                       widget.onPressed();
                     },
                     borderRadius: BorderRadius.circular(999),
-                    splashFactory: InkSparkle.splashFactory,
+                    splashFactory: InkRipple.splashFactory,
                     splashColor:
                         CecilGoColors.buttonBorderGold.withValues(alpha: 0.28),
                     highlightColor:
@@ -131,7 +135,7 @@ class _ContinueRoleButtonState extends State<ContinueRoleButton>
                                   key: ValueKey<String>(widget.roleLabel),
                                   style: GoogleFonts.plusJakartaSans(
                                     color: Colors.white,
-                                    fontSize: 16.5,
+                                    fontSize: 15.5,
                                     fontWeight: FontWeight.w600,
                                     letterSpacing: -0.2,
                                   ),

@@ -44,7 +44,7 @@ class RoleSelectionCard extends StatelessWidget {
         )!;
 
         return Container(
-          height: 64,
+          height: 56,
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(999),
@@ -112,8 +112,8 @@ class RoleSelectionCard extends StatelessWidget {
                           Align(
                             alignment: Alignment.centerLeft,
                             child: Container(
-                              width: 46,
-                              height: 46,
+                              width: 40,
+                              height: 40,
                               decoration: BoxDecoration(
                                 color: iconBgColor,
                                 shape: BoxShape.circle,
@@ -125,7 +125,7 @@ class RoleSelectionCard extends StatelessWidget {
                               child: Icon(
                                 icon,
                                 color: const Color(0xFF1A251F),
-                                size: 22,
+                                size: 20,
                               ),
                             ),
                           ),
@@ -134,7 +134,7 @@ class RoleSelectionCard extends StatelessWidget {
                           Text(
                             label,
                             style: GoogleFonts.plusJakartaSans(
-                              fontSize: 16.5,
+                              fontSize: 15.5,
                               fontWeight: FontWeight.w700,
                               color: const Color(0xFF101C15),
                               letterSpacing: -0.2,
