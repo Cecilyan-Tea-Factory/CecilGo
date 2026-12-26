@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Feature Screen 03 hero card: Instant Notify Service.
+/// Feature Screen 03 hero card: Real-Time Alerts.
 class InstantNotifyCard extends StatelessWidget {
   const InstantNotifyCard({super.key});
 
@@ -13,7 +13,7 @@ class InstantNotifyCard extends StatelessWidget {
       children: [
         Container(
           margin: const EdgeInsets.only(top: 18),
-          padding: const EdgeInsets.fromLTRB(14, 34, 14, 16),
+          padding: const EdgeInsets.fromLTRB(14, 30, 14, 14),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(28),
@@ -34,43 +34,43 @@ class InstantNotifyCard extends StatelessWidget {
                 iconColor: Color(0xFFE07A22),
                 title: 'Geofence Alert',
                 time: 'Just now',
-                subtitle: 'Vehicle entered Metro Hub 4',
+                subtitle: 'Lorry entered Estate Sector 4',
                 highlighted: false,
               ),
-              SizedBox(height: 8),
+              SizedBox(height: 6),
               _NotificationRow(
-                icon: Icons.bolt_rounded,
+                icon: Icons.local_shipping_outlined,
                 iconBg: Color(0xFF0D532B),
                 iconColor: Colors.white,
-                title: 'Out For Delivery',
-                time: '12m ago',
-                subtitle: 'EV Courier Alex is 3 stops away',
+                title: 'Collection Shift Active',
+                time: '9m ago',
+                subtitle: 'Driver Kamal is 3 estates away',
                 highlighted: true,
               ),
-              SizedBox(height: 8),
+              SizedBox(height: 6),
               _NotificationRow(
                 icon: Icons.verified_outlined,
                 iconBg: Color(0xFFCFF6D8),
                 iconColor: Color(0xFF157F3D),
-                title: 'Eco-Route Completed',
-                time: '9m ago',
-                subtitle: '1.8 kg CO₂ offset logged',
+                title: 'Weighbridge Logged',
+                time: '12m ago',
+                subtitle: '1,450 kg green leaf recorded',
                 highlighted: false,
               ),
             ],
           ),
         ),
 
-        // Floating circular dark brown/amber bell badge centered at the top
+        // Floating circular primary forest-green bell badge centered at the top
         Positioned(
           top: 0,
           child: Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
+            width: 50,
+            height: 50,
+            decoration: const BoxDecoration(
               color: Colors.white,
               shape: BoxShape.circle,
-              boxShadow: const [
+              boxShadow: [
                 BoxShadow(
                   color: Color(0x1E0E3B20),
                   blurRadius: 14,
@@ -83,13 +83,13 @@ class InstantNotifyCard extends StatelessWidget {
                 width: 38,
                 height: 38,
                 decoration: const BoxDecoration(
-                  color: Color(0xFF4D3100),
+                  color: Color(0xFF0F3D22),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
                   Icons.notifications_active_outlined,
                   color: Colors.white,
-                  size: 20,
+                  size: 19,
                 ),
               ),
             ),
@@ -165,7 +165,7 @@ class _NotificationRow extends StatelessWidget {
                         title,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.plusJakartaSans(
-                          fontSize: 12.5,
+                          fontSize: 13.5,
                           fontWeight: FontWeight.w700,
                           color: highlighted
                               ? const Color(0xFF0B4624)
@@ -177,10 +177,10 @@ class _NotificationRow extends StatelessWidget {
                     Text(
                       time,
                       style: GoogleFonts.plusJakartaSans(
-                        fontSize: 10.5,
+                        fontSize: 11.5,
                         fontWeight: highlighted
                             ? FontWeight.w700
-                            : FontWeight.w500,
+                            : FontWeight.w600,
                         color: highlighted
                             ? const Color(0xFF127A3E)
                             : const Color(0xFF7D8882),
@@ -193,8 +193,8 @@ class _NotificationRow extends StatelessWidget {
                   subtitle,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.plusJakartaSans(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w400,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
                     color: const Color(0xFF47544D),
                   ),
                 ),
