@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../widgets/cecilgo_logo_mark_welcomescreen.dart';
-import '../../widgets/onboarding/wordmark_onboarding.dart';
-import '../../widgets/role/continue_role_button_role.dart';
-import '../../widgets/role/role_selection_card_role.dart';
+import '../../../theme/cecilgo_routes.dart';
+import '../../../widgets/cecilgo_logo_mark_welcomescreen.dart';
+import '../../../widgets/onboarding/wordmark_onboarding.dart';
+import '../../../widgets/role/continue_role_button_role.dart';
+import '../../../widgets/role/role_selection_card_role.dart';
+import '../register/register_screen.dart';
 
 /// Available workspace roles on WelcomeRoleScreen.
 enum CecilGoRole {
@@ -40,14 +42,9 @@ class _WelcomeRoleScreenState extends State<WelcomeRoleScreen> {
       widget.onContinue!(_selectedRole.id);
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Continuing to ${_selectedRole.label} workspace...',
-          style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w500),
-        ),
-        backgroundColor: const Color(0xFF05331B),
-        behavior: SnackBarBehavior.floating,
+    Navigator.of(context).push(
+      CecilGoRoutes.slideFade(
+        RegisterScreen(initialRole: _selectedRole),
       ),
     );
   }
@@ -55,7 +52,7 @@ class _WelcomeRoleScreenState extends State<WelcomeRoleScreen> {
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final logoWidth = (screenWidth * 0.28).clamp(96.0, 120.0);
+    final logoWidth = (screenWidth * 0.24).clamp(84.0, 106.0);
 
     return Scaffold(
       body: Container(
@@ -82,7 +79,7 @@ class _WelcomeRoleScreenState extends State<WelcomeRoleScreen> {
                     children: [
                       LayoutBuilder(
                         builder: (context, constraints) {
-                          final isCompact = constraints.maxHeight < 580;
+                          final isCompact = constraints.maxHeight < 620;
 
                           final content = SizedBox(
                             width: double.infinity,
@@ -130,18 +127,18 @@ class _WelcomeRoleScreenState extends State<WelcomeRoleScreen> {
                                     'Welcome to CecilGo',
                                     textAlign: TextAlign.center,
                                     style: GoogleFonts.plusJakartaSans(
-                                      fontSize: isCompact ? 23 : 26,
+                                      fontSize: isCompact ? 21 : 23,
                                       fontWeight: FontWeight.w700,
                                       color: const Color(0xFF0F3D22),
-                                      letterSpacing: -0.4,
+                                      letterSpacing: -0.35,
                                     ),
                                   ),
-                                  const SizedBox(height: 8),
+                                  const SizedBox(height: 6),
                                   Text(
                                     'Select your role to access your estate\nworkspace',
                                     textAlign: TextAlign.center,
                                     style: GoogleFonts.plusJakartaSans(
-                                      fontSize: isCompact ? 13.2 : 14,
+                                      fontSize: isCompact ? 13 : 13.5,
                                       fontWeight: FontWeight.w400,
                                       color: const Color(0xFF526059),
                                       height: 1.4,
@@ -286,12 +283,16 @@ class _RoleBackButtonState extends State<_RoleBackButton>
             shape: const CircleBorder(),
             child: InkWell(
               customBorder: const CircleBorder(),
-              splashFactory: InkSparkle.splashFactory,
+              splashFactory: InkRipple.splashFactory,
               splashColor: const Color(0xFF0F3D22).withValues(alpha: 0.16),
               highlightColor: const Color(0xFF0F3D22).withValues(alpha: 0.08),
-              onTapDown: (_) => _controller.forward(),
-              onTapUp: (_) => _controller.reverse(),
-              onTapCancel: () => _controller.reverse(),
+              onHighlightChanged: (highlighted) {
+                if (highlighted) {
+                  _controller.forward();
+                } else {
+                  _controller.reverse();
+                }
+              },
               onTap: () {
                 HapticFeedback.lightImpact();
                 widget.onPressed();
