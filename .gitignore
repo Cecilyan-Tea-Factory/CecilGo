@@ -6,6 +6,7 @@
 *.key
 *.keystore
 *.jks
+key.properties
 
 # IDE & Editors
 .idea/
@@ -35,11 +36,25 @@ node_modules/
 .flutter-plugins-dependencies
 .pub-cache/
 .pub/
+.widget_preview/
 **/build/
 **/coverage/
 **/doc/api/
 **/*.g.dart
 **/*.freezed.dart
+
+# Android & iOS generated files
+.gradle/
+local.properties
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/ephemeral/
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/flutter_export_environment.sh
+**/macos/Flutter/ephemeral/
+DerivedData/
+*.xcuserstate
+**/xcuserdata/
 
 # Logs, caches & temporary files
 *.log
