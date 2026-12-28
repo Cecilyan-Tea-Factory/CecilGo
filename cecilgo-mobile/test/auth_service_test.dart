@@ -42,7 +42,7 @@ void main() {
         );
       });
 
-      final storage = TokenStorage();
+      final storage = TokenStorage.inMemory();
       final service = AuthService(
         client: mockClient,
         tokenStorage: storage,
@@ -85,7 +85,7 @@ void main() {
 
       final service = AuthService(
         client: mockClient,
-        tokenStorage: TokenStorage(),
+        tokenStorage: TokenStorage.inMemory(),
         baseUrl: 'http://localhost:5000/api',
       );
 
@@ -135,7 +135,7 @@ void main() {
 
       final authService = AuthService(
         client: mockClient,
-        tokenStorage: TokenStorage(),
+        tokenStorage: TokenStorage.inMemory(),
         baseUrl: 'http://localhost:5000/api',
       );
 
@@ -191,7 +191,7 @@ void main() {
 
       final authService = AuthService(
         client: mockClient,
-        tokenStorage: TokenStorage(),
+        tokenStorage: TokenStorage.inMemory(),
         baseUrl: 'http://localhost:5000/api',
       );
 

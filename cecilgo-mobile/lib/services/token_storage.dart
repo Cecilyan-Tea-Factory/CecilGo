@@ -10,33 +10,47 @@ import '../models/auth_models.dart';
 /// native plugins are unavailable (e.g., in headless widget/unit tests).
 class TokenStorage {
   TokenStorage({FlutterSecureStorage? storage})
-      : _storage = storage ?? const FlutterSecureStorage();
+      : _storage = storage ?? const FlutterSecureStorage(),
+        _memoryOnly = false;
+
+  /// Pure in-memory storage (useful for unit/widget tests).
+  TokenStorage.inMemory()
+      : _storage = null,
+        _memoryOnly = true;
 
   static const String _accessTokenKey = 'cecilgo_access_token';
   static const String _refreshTokenKey = 'cecilgo_refresh_token';
   static const String _userKey = 'cecilgo_user_profile';
+  static const Duration _ioTimeout = Duration(seconds: 3);
 
-  final FlutterSecureStorage _storage;
+  final FlutterSecureStorage? _storage;
+  final bool _memoryOnly;
   final Map<String, String> _memoryFallback = <String, String>{};
 
   Future<void> _write(String key, String value) async {
     _memoryFallback[key] = value;
+    if (_memoryOnly || _storage == null) return;
     try {
-      await _storage.write(key: key, value: value);
+      await _storage.write(key: key, value: value).timeout(_ioTimeout);
     } on MissingPluginException {
       // Expected in widget tests without platform channels.
     } on PlatformException {
       // Fallback already populated in memory.
+    } catch (_) {
+      // Never block authentication on storage channel errors/timeouts.
     }
   }
 
   Future<String?> _read(String key) async {
+    if (_memoryOnly || _storage == null) return _memoryFallback[key];
     try {
-      final stored = await _storage.read(key: key);
+      final stored = await _storage.read(key: key).timeout(_ioTimeout);
       if (stored != null) return stored;
     } on MissingPluginException {
       // Expected in widget tests without platform channels.
     } on PlatformException {
+      // Fall back to in-memory value below.
+    } catch (_) {
       // Fall back to in-memory value below.
     }
     return _memoryFallback[key];
@@ -44,12 +58,15 @@ class TokenStorage {
 
   Future<void> _delete(String key) async {
     _memoryFallback.remove(key);
+    if (_memoryOnly || _storage == null) return;
     try {
-      await _storage.delete(key: key);
+      await _storage.delete(key: key).timeout(_ioTimeout);
     } on MissingPluginException {
       // Expected in widget tests without platform channels.
     } on PlatformException {
       // Ignore platform errors on delete.
+    } catch (_) {
+      // Ignore storage errors on delete.
     }
   }
 
