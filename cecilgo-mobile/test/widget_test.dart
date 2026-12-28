@@ -6,12 +6,14 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import 'package:flutter_application_1/main.dart';
+import 'package:flutter_application_1/models/auth_models.dart';
 import 'package:flutter_application_1/screens/Startup, login and choosing screens/getstarted/welcome_screen.dart';
 import 'package:flutter_application_1/screens/Startup, login and choosing screens/login/create_new_password_screen.dart';
 import 'package:flutter_application_1/screens/Startup, login and choosing screens/login/login_screen.dart';
 import 'package:flutter_application_1/screens/Startup, login and choosing screens/onboarding/feature_onboarding_screen.dart';
 import 'package:flutter_application_1/screens/Startup, login and choosing screens/register/register_screen.dart';
 import 'package:flutter_application_1/screens/Startup, login and choosing screens/role/welcome_role_screen.dart';
+import 'package:flutter_application_1/screens/dashboard/dashboard_screen.dart';
 import 'package:flutter_application_1/services/auth_service.dart';
 import 'package:flutter_application_1/services/token_storage.dart';
 
@@ -545,6 +547,16 @@ void main() {
         const LoginScreen(),
         const RegisterScreen(),
         const CreateNewPasswordScreen(),
+        const DashboardScreen(
+          user: CecilGoUser(
+            id: 'u1',
+            userId: 'MGR-40',
+            fullName: 'John Perera',
+            mobile: '+94 771234567',
+            role: 'manager',
+            isActive: true,
+          ),
+        ),
       ];
 
       for (final size in viewports) {

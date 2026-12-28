@@ -13,6 +13,7 @@ import '../../../widgets/login/pill_text_field_login.dart';
 import '../../../widgets/login/role_selector_pill_login.dart';
 import '../../../widgets/login/sri_lanka_mobile_field_login.dart';
 import '../../../widgets/onboarding/wordmark_onboarding.dart';
+import '../../dashboard/dashboard_screen.dart';
 import '../onboarding/feature_onboarding_screen.dart';
 import '../role/welcome_role_screen.dart';
 import 'create_new_password_screen.dart';
@@ -184,8 +185,6 @@ class _LoginScreenState extends State<LoginScreen> {
       );
 
       if (!mounted) return;
-      widget.onLoginSuccess?.call(session);
-
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
         ..showSnackBar(
@@ -198,6 +197,21 @@ class _LoginScreenState extends State<LoginScreen> {
             behavior: SnackBarBehavior.floating,
           ),
         );
+
+      if (widget.onLoginSuccess != null) {
+        widget.onLoginSuccess!(session);
+        return;
+      }
+
+      Navigator.of(context).pushAndRemoveUntil(
+        CecilGoRoutes.slideFade(
+          DashboardScreen(
+            user: session.user,
+            authService: _authService,
+          ),
+        ),
+        (route) => false,
+      );
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {

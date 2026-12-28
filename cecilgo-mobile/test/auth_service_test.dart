@@ -9,6 +9,7 @@ import 'package:flutter_application_1/models/auth_models.dart';
 import 'package:flutter_application_1/screens/Startup, login and choosing screens/login/login_screen.dart';
 import 'package:flutter_application_1/screens/Startup, login and choosing screens/register/register_screen.dart';
 import 'package:flutter_application_1/screens/Startup, login and choosing screens/role/welcome_role_screen.dart';
+import 'package:flutter_application_1/screens/dashboard/dashboard_screen.dart';
 import 'package:flutter_application_1/services/auth_service.dart';
 import 'package:flutter_application_1/services/token_storage.dart';
 
@@ -303,5 +304,97 @@ void main() {
       );
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'LoginScreen routes into DashboardScreen on success and supports tabs & logout',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final mockClient = MockClient((request) async {
+          if (request.url.path.endsWith('/auth/login')) {
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'message': 'Login successful.',
+                'user': {
+                  'id': 'u42',
+                  'userId': 'MGR-40',
+                  'fullName': 'John Perera',
+                  'mobile': '+94 771234567',
+                  'role': 'manager',
+                  'isActive': true,
+                },
+                'accessToken': 'acc-token',
+                'refreshToken': 'ref-token',
+                'expiresIn': '15m',
+              }),
+              200,
+            );
+          }
+          if (request.url.path.endsWith('/auth/logout')) {
+            return http.Response(
+              jsonEncode({'success': true, 'message': 'Logged out.'}),
+              200,
+            );
+          }
+          return http.Response('{}', 404);
+        });
+
+        final authService = AuthService(
+          client: mockClient,
+          tokenStorage: TokenStorage.inMemory(),
+          baseUrl: 'http://localhost:5000/api',
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: LoginScreen(
+              initialRole: CecilGoRole.manager,
+              authService: authService,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byType(TextField).at(0), 'MGR-40');
+        await tester.enterText(find.byType(TextField).at(1), 'Tea@2026');
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Log In to Shift'));
+        await tester.pumpAndSettle();
+
+        // Routed into DashboardScreen
+        expect(find.byType(DashboardScreen), findsOneWidget);
+        expect(find.text('John Perera'), findsOneWidget);
+        expect(find.text('Cecilyan Tea Factory Fleet'), findsOneWidget);
+        expect(find.text('MGR-40'), findsOneWidget);
+
+        // Switch to Live Map tab
+        await tester.tap(find.text('Live Map'));
+        await tester.pumpAndSettle();
+        expect(find.text('Live Fleet Map'), findsOneWidget);
+
+        // Switch to Fleet tab and filter by Idling
+        await tester.tap(find.text('Fleet'));
+        await tester.pumpAndSettle();
+        expect(find.text('Fleet Vehicles & Drivers'), findsOneWidget);
+
+        // Switch to Alerts tab and mark all read
+        await tester.tap(find.text('Alerts'));
+        await tester.pumpAndSettle();
+        expect(find.text('Fleet Alerts'), findsOneWidget);
+        await tester.tap(find.text('Mark all read'));
+        await tester.pumpAndSettle();
+
+        // Log out returns to WelcomeScreen
+        await tester.ensureVisible(find.text('Log Out of Shift'));
+        await tester.tap(find.text('Log Out of Shift'));
+        await tester.pumpAndSettle();
+        expect(find.text('Get Started'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }
