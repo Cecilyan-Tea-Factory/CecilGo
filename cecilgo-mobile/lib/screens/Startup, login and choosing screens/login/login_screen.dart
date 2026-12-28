@@ -237,27 +237,85 @@ class _LoginScreenState extends State<LoginScreen> {
     await showForgotPasswordPopup(
       context,
       initialPhone: initialPhone ?? _identifierController.text.trim(),
-      onResendOtp: (phone) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context)
-          ..clearSnackBars()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(
-                '4-digit verification code resent to $phone',
-                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w500),
+      onSendOtpAsync: (phone) async {
+        final response = await _authService.sendForgotPasswordOtp(
+          mobile: phone,
+        );
+        if (mounted && response.devOtp != null) {
+          ScaffoldMessenger.of(context)
+            ..clearSnackBars()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Verification code sent to $phone (Dev OTP: ${response.devOtp})',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                backgroundColor: const Color(0xFF05331B),
+                behavior: SnackBarBehavior.floating,
               ),
-              backgroundColor: const Color(0xFF05331B),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+            );
+        }
+        return response;
       },
-      onVerifyOtp: (phone, code) {
+      onResendOtp: (phone) async {
+        try {
+          final response = await _authService.sendForgotPasswordOtp(
+            mobile: phone,
+          );
+          if (!mounted) return;
+          final otpSuffix = response.devOtp != null
+              ? ' (Dev OTP: ${response.devOtp})'
+              : '';
+          ScaffoldMessenger.of(context)
+            ..clearSnackBars()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(
+                  '4-digit verification code resent to $phone$otpSuffix',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                backgroundColor: const Color(0xFF05331B),
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+        } on ApiException catch (e) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context)
+            ..clearSnackBars()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(
+                  e.message,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                backgroundColor: const Color(0xFFB42318),
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+        }
+      },
+      onVerifyOtpAsync: (phone, code) {
+        return _authService.verifyForgotPasswordOtp(
+          mobile: phone,
+          code: code,
+        );
+      },
+      onOtpVerified: (verifyResponse) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).clearSnackBars();
         Navigator.of(context).push(
           CecilGoRoutes.slideFade(
-            CreateNewPasswordScreen(phoneNumber: phone),
+            CreateNewPasswordScreen(
+              phoneNumber: verifyResponse.mobile,
+              resetToken: verifyResponse.resetToken,
+              authService: _authService,
+            ),
           ),
         );
       },

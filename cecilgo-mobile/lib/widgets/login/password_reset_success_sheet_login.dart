@@ -9,21 +9,30 @@ import '../../theme/cecilgo_routes.dart';
 import 'animated_status_badge_login.dart';
 
 /// Displays the processing-to-"Password Reset Successfully" bottom popup over
-/// a quick, smooth dark-tinted frosted blur backdrop. Resolves `true` when the
-/// user taps "Return to Login".
-Future<bool?> showPasswordResetSuccessPopup(BuildContext context) {
+/// a quick, smooth dark-tinted frosted blur backdrop.
+///
+/// When [onExecuteReset] is provided, it executes while the loading ring is
+/// visible and resolves to `true` once the user taps "Return to Login", or
+/// returns the caught [Object] error if the API request fails.
+Future<Object?> showPasswordResetSuccessPopup(
+  BuildContext context, {
+  Future<void> Function()? onExecuteReset,
+}) {
   FocusManager.instance.primaryFocus?.unfocus();
   SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
-  return CecilGoRoutes.showBlurredSheet<bool>(
+  return CecilGoRoutes.showBlurredSheet<Object>(
     context,
     barrierDismissible: false,
     barrierLabel: 'Password Reset Successfully',
-    builder: (dialogContext) => const _PasswordResetSuccessPopup(),
+    builder: (dialogContext) =>
+        _PasswordResetSuccessPopup(onExecuteReset: onExecuteReset),
   );
 }
 
 class _PasswordResetSuccessPopup extends StatefulWidget {
-  const _PasswordResetSuccessPopup();
+  const _PasswordResetSuccessPopup({this.onExecuteReset});
+
+  final Future<void> Function()? onExecuteReset;
 
   @override
   State<_PasswordResetSuccessPopup> createState() =>
@@ -38,11 +47,38 @@ class _PasswordResetSuccessPopupState
   @override
   void initState() {
     super.initState();
-    _processingTimer = Timer(const Duration(milliseconds: 1050), () {
-      if (!mounted) return;
-      HapticFeedback.mediumImpact();
-      setState(() => _isProcessing = false);
-    });
+    if (widget.onExecuteReset != null) {
+      _runResetTask();
+    } else {
+      _processingTimer = Timer(const Duration(milliseconds: 1050), () {
+        if (!mounted) return;
+        HapticFeedback.mediumImpact();
+        setState(() => _isProcessing = false);
+      });
+    }
+  }
+
+  Future<void> _runResetTask() async {
+    Object? caughtError;
+    await Future.wait<void>([
+      Future<void>.delayed(const Duration(milliseconds: 1050)),
+      () async {
+        try {
+          await widget.onExecuteReset!();
+        } catch (err) {
+          caughtError = err;
+        }
+      }(),
+    ]);
+
+    if (!mounted) return;
+    if (caughtError != null) {
+      Navigator.of(context).pop(caughtError);
+      return;
+    }
+
+    HapticFeedback.mediumImpact();
+    setState(() => _isProcessing = false);
   }
 
   @override

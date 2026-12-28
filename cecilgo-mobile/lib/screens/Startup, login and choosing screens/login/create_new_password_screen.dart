@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../models/auth_models.dart';
+import '../../../services/auth_service.dart';
 import '../../../theme/cecilgo_colors.dart';
 import '../../../widgets/login/password_reset_success_sheet_login.dart';
 
@@ -10,10 +12,14 @@ class CreateNewPasswordScreen extends StatefulWidget {
   const CreateNewPasswordScreen({
     super.key,
     this.phoneNumber,
+    this.resetToken,
+    this.authService,
     this.onPasswordReset,
   });
 
   final String? phoneNumber;
+  final String? resetToken;
+  final AuthService? authService;
   final ValueChanged<String>? onPasswordReset;
 
   @override
@@ -33,6 +39,8 @@ class _CreateNewPasswordScreenState extends State<CreateNewPasswordScreen> {
   bool _isResetting = false;
   String? _passwordError;
   String? _confirmError;
+
+  AuthService get _authService => widget.authService ?? AuthService.instance;
 
   @override
   void dispose() {
@@ -109,15 +117,63 @@ class _CreateNewPasswordScreenState extends State<CreateNewPasswordScreen> {
     _isResetting = true;
     HapticFeedback.mediumImpact();
     try {
-      final shouldReturn = await showPasswordResetSuccessPopup(context);
+      final hasLiveResetContext = widget.phoneNumber != null &&
+          widget.phoneNumber!.isNotEmpty &&
+          widget.resetToken != null &&
+          widget.resetToken!.isNotEmpty;
+
+      final result = await showPasswordResetSuccessPopup(
+        context,
+        onExecuteReset: hasLiveResetContext
+            ? () async {
+                await _authService.resetPassword(
+                  mobile: widget.phoneNumber!,
+                  resetToken: widget.resetToken!,
+                  newPassword: _passwordController.text,
+                );
+              }
+            : null,
+      );
+
       if (!mounted) return;
-      if (shouldReturn == true) {
+      if (result == true) {
         widget.onPasswordReset?.call(_passwordController.text);
         // Let the success sheet finish sliding down before transitioning back
         // to LoginScreen so the two animations don't collide.
         await Future<void>.delayed(const Duration(milliseconds: 220));
         if (!mounted) return;
         Navigator.of(context).maybePop();
+      } else if (result is ApiException) {
+        setState(() {
+          if (result.code == 'WEAK_PASSWORD') {
+            _passwordError = result.message;
+          }
+        });
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                result.message,
+                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w500),
+              ),
+              backgroundColor: const Color(0xFFB42318),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+      } else if (result != null && result != false) {
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                'Could not reset password. Please try again.',
+                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w500),
+              ),
+              backgroundColor: const Color(0xFFB42318),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
       }
     } finally {
       _isResetting = false;

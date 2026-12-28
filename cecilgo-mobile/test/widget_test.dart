@@ -1,5 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import 'package:flutter_application_1/main.dart';
 import 'package:flutter_application_1/screens/Startup, login and choosing screens/getstarted/welcome_screen.dart';
@@ -8,6 +12,8 @@ import 'package:flutter_application_1/screens/Startup, login and choosing screen
 import 'package:flutter_application_1/screens/Startup, login and choosing screens/onboarding/feature_onboarding_screen.dart';
 import 'package:flutter_application_1/screens/Startup, login and choosing screens/register/register_screen.dart';
 import 'package:flutter_application_1/screens/Startup, login and choosing screens/role/welcome_role_screen.dart';
+import 'package:flutter_application_1/services/auth_service.dart';
+import 'package:flutter_application_1/services/token_storage.dart';
 
 void main() {
   testWidgets('WelcomeScreen renders branding and CTA elements', (
@@ -261,7 +267,63 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
+    final mockAuthService = AuthService(
+      client: MockClient((request) async {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        if (request.url.path.endsWith('/forgot-password/send-otp')) {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'message': '4-digit verification code sent.',
+              'mobile': body['mobile'],
+              'resendCooldownSeconds': 30,
+              'expiresInSeconds': 300,
+              'devOtp': '1234',
+            }),
+            200,
+          );
+        }
+        if (request.url.path.endsWith('/forgot-password/verify-otp')) {
+          if (body['code'] == '1234') {
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'verified': true,
+                'message': 'Verification code confirmed.',
+                'mobile': body['mobile'],
+                'resetToken': 'reset-token-abc',
+                'resetTokenExpiresInSeconds': 600,
+              }),
+              200,
+            );
+          }
+          return http.Response(
+            jsonEncode({
+              'success': false,
+              'code': 'INVALID_OTP',
+              'message': 'Incorrect verification code. Please try again.',
+            }),
+            400,
+          );
+        }
+        if (request.url.path.endsWith('/forgot-password/reset-password')) {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'message': 'Password has been reset successfully.',
+            }),
+            200,
+          );
+        }
+        return http.Response(jsonEncode({'success': false}), 404);
+      }),
+      tokenStorage: TokenStorage.inMemory(),
+      baseUrl: 'http://localhost:5000/api',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: LoginScreen(authService: mockAuthService)),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Forgot Password?'));

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../models/auth_models.dart';
 import '../../theme/cecilgo_colors.dart';
 import '../../theme/cecilgo_routes.dart';
 import 'animated_status_badge_login.dart';
@@ -16,16 +17,20 @@ enum _ForgotFlowStep { enterPhone, verifyOtp, verifying, verified, invalidOtp }
 /// "Verification" (and back via the pencil edit button) is instantaneous and
 /// never drops or flickers the backdrop.
 ///
-/// For frontend development before backend integration, [demoValidOtp]
-/// (default `'1234'`) is accepted as the valid OTP unless [otpValidator] is
-/// provided.
+/// Pass [onSendOtpAsync] and [onVerifyOtpAsync] to connect directly to the live
+/// backend OTP endpoints. When omitted, falls back to [otpValidator] or
+/// [demoValidOtp] (`'1234'`).
 Future<void> showForgotPasswordPopup(
   BuildContext context, {
   String initialPhone = '',
   String demoValidOtp = '1234',
   bool Function(String code)? otpValidator,
   ValueChanged<String>? onSendOtp,
+  Future<OtpSendResponse> Function(String phone)? onSendOtpAsync,
   void Function(String phone, String code)? onVerifyOtp,
+  Future<OtpVerifyResponse> Function(String phone, String code)?
+      onVerifyOtpAsync,
+  void Function(OtpVerifyResponse response)? onOtpVerified,
   ValueChanged<String>? onResendOtp,
   VoidCallback? onContactSupport,
 }) {
@@ -39,7 +44,10 @@ Future<void> showForgotPasswordPopup(
         demoValidOtp: demoValidOtp,
         otpValidator: otpValidator,
         onSendOtp: onSendOtp,
+        onSendOtpAsync: onSendOtpAsync,
         onVerifyOtp: onVerifyOtp,
+        onVerifyOtpAsync: onVerifyOtpAsync,
+        onOtpVerified: onOtpVerified,
         onResendOtp: onResendOtp,
         onContactSupport: onContactSupport,
       );
@@ -53,7 +61,10 @@ class _ForgotPasswordPopup extends StatefulWidget {
     required this.demoValidOtp,
     this.otpValidator,
     this.onSendOtp,
+    this.onSendOtpAsync,
     this.onVerifyOtp,
+    this.onVerifyOtpAsync,
+    this.onOtpVerified,
     this.onResendOtp,
     this.onContactSupport,
   });
@@ -62,7 +73,11 @@ class _ForgotPasswordPopup extends StatefulWidget {
   final String demoValidOtp;
   final bool Function(String code)? otpValidator;
   final ValueChanged<String>? onSendOtp;
+  final Future<OtpSendResponse> Function(String phone)? onSendOtpAsync;
   final void Function(String phone, String code)? onVerifyOtp;
+  final Future<OtpVerifyResponse> Function(String phone, String code)?
+      onVerifyOtpAsync;
+  final void Function(OtpVerifyResponse response)? onOtpVerified;
   final ValueChanged<String>? onResendOtp;
   final VoidCallback? onContactSupport;
 
@@ -78,6 +93,8 @@ class _ForgotPasswordPopupState extends State<_ForgotPasswordPopup> {
   bool _suppressKeyboardInset = false;
   String _submittedPhone = '';
   String? _errorText;
+  String? _otpErrorMessage;
+  bool _isSendingOtp = false;
   Timer? _verifiedRedirectTimer;
   double _dragOffset = 0.0;
   bool _isDragging = false;
@@ -136,7 +153,8 @@ class _ForgotPasswordPopupState extends State<_ForgotPasswordPopup> {
     SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
   }
 
-  void _handleSendOtp() {
+  Future<void> _handleSendOtp() async {
+    if (_isSendingOtp) return;
     final err = _validatePhone(_phoneController.text);
     if (err != null) {
       setState(() => _errorText = err);
@@ -154,8 +172,37 @@ class _ForgotPasswordPopupState extends State<_ForgotPasswordPopup> {
     }
 
     final formatted = '+94 $digits';
-    widget.onSendOtp?.call(formatted);
+
+    if (widget.onSendOtpAsync != null) {
+      setState(() {
+        _isSendingOtp = true;
+        _errorText = null;
+      });
+      try {
+        await widget.onSendOtpAsync!(formatted);
+        if (!mounted) return;
+      } on ApiException catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _isSendingOtp = false;
+          _errorText = e.message;
+        });
+        return;
+      } catch (_) {
+        if (!mounted) return;
+        setState(() {
+          _isSendingOtp = false;
+          _errorText = 'Could not send OTP. Please try again.';
+        });
+        return;
+      }
+    } else {
+      widget.onSendOtp?.call(formatted);
+    }
+
+    if (!mounted) return;
     setState(() {
+      _isSendingOtp = false;
       _errorText = null;
       _submittedPhone = formatted;
       _suppressKeyboardInset = true;
@@ -164,17 +211,69 @@ class _ForgotPasswordPopupState extends State<_ForgotPasswordPopup> {
     });
   }
 
-  void _handleOtpSubmitted(String code) {
+  Future<void> _handleOtpSubmitted(String code) async {
     _dismissKeyboard();
+    _verifiedRedirectTimer?.cancel();
+
+    setState(() {
+      _suppressKeyboardInset = true;
+      _otpErrorMessage = null;
+      _step = _ForgotFlowStep.verifying;
+    });
+
+    if (widget.onVerifyOtpAsync != null) {
+      OtpVerifyResponse? verifyResponse;
+      String? failureMessage;
+
+      await Future.wait<void>([
+        Future<void>.delayed(const Duration(milliseconds: 1050)),
+        () async {
+          try {
+            verifyResponse = await widget.onVerifyOtpAsync!(
+              _submittedPhone,
+              code,
+            );
+          } on ApiException catch (e) {
+            failureMessage = e.message;
+          } catch (_) {
+            failureMessage = 'Verification failed. Please try again.';
+          }
+        }(),
+      ]);
+
+      if (!mounted) return;
+
+      if (verifyResponse == null || !verifyResponse!.verified) {
+        HapticFeedback.heavyImpact();
+        setState(() {
+          _otpErrorMessage = failureMessage;
+          _step = _ForgotFlowStep.invalidOtp;
+        });
+        _verifiedRedirectTimer = Timer(const Duration(milliseconds: 1850), () {
+          if (!mounted) return;
+          setState(() => _step = _ForgotFlowStep.verifyOtp);
+        });
+        return;
+      }
+
+      HapticFeedback.mediumImpact();
+      setState(() => _step = _ForgotFlowStep.verified);
+      final confirmed = verifyResponse!;
+      _verifiedRedirectTimer = Timer(const Duration(milliseconds: 1850), () {
+        if (!mounted) return;
+        Navigator.of(context).pop();
+        if (widget.onOtpVerified != null) {
+          widget.onOtpVerified!(confirmed);
+        } else {
+          widget.onVerifyOtp?.call(_submittedPhone, code);
+        }
+      });
+      return;
+    }
+
     final isCorrect = widget.otpValidator != null
         ? widget.otpValidator!(code)
         : code == widget.demoValidOtp;
-
-    _verifiedRedirectTimer?.cancel();
-    setState(() {
-      _suppressKeyboardInset = true;
-      _step = _ForgotFlowStep.verifying;
-    });
 
     _verifiedRedirectTimer = Timer(const Duration(milliseconds: 1050), () {
       if (!mounted) return;
@@ -358,6 +457,7 @@ class _ForgotPasswordPopupState extends State<_ForgotPasswordPopup> {
                             _ForgotFlowStep.verified => StatusBadgeMode.success,
                             _ => StatusBadgeMode.error,
                           },
+                          errorMessage: _otpErrorMessage,
                           onTryAgain: () {
                             _verifiedRedirectTimer?.cancel();
                             setState(() {
@@ -552,7 +652,10 @@ class _ForgotPasswordPopupState extends State<_ForgotPasswordPopup> {
         const SizedBox(height: 24),
 
         // "Send OTP ->" button
-        _SendOtpButton(onPressed: _handleSendOtp),
+        _SendOtpButton(
+          onPressed: _handleSendOtp,
+          isLoading: _isSendingOtp,
+        ),
       ],
     );
   }
@@ -566,10 +669,12 @@ class _OtpStatusStep extends StatelessWidget {
     super.key,
     required this.mode,
     required this.onTryAgain,
+    this.errorMessage,
   });
 
   final StatusBadgeMode mode;
   final VoidCallback onTryAgain;
+  final String? errorMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -667,7 +772,8 @@ class _OtpStatusStep extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'The 4-digit verification code is incorrect.\nPlease check and try again.',
+                    errorMessage ??
+                        'The 4-digit verification code is incorrect.\nPlease check and try again.',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 15,
@@ -772,9 +878,13 @@ class _SriLankaFlagPainter extends CustomPainter {
 }
 
 class _SendOtpButton extends StatefulWidget {
-  const _SendOtpButton({required this.onPressed});
+  const _SendOtpButton({
+    required this.onPressed,
+    this.isLoading = false,
+  });
 
   final VoidCallback onPressed;
+  final bool isLoading;
 
   @override
   State<_SendOtpButton> createState() => _SendOtpButtonState();
@@ -843,17 +953,21 @@ class _SendOtpButtonState extends State<_SendOtpButton>
                 child: Material(
                   color: Colors.transparent,
                   child: InkWell(
-                    onHighlightChanged: (highlighted) {
-                      if (highlighted) {
-                        _controller.forward();
-                      } else {
-                        _controller.reverse();
-                      }
-                    },
-                    onTap: () {
-                      HapticFeedback.lightImpact();
-                      widget.onPressed();
-                    },
+                    onHighlightChanged: widget.isLoading
+                        ? null
+                        : (highlighted) {
+                            if (highlighted) {
+                              _controller.forward();
+                            } else {
+                              _controller.reverse();
+                            }
+                          },
+                    onTap: widget.isLoading
+                        ? null
+                        : () {
+                            HapticFeedback.lightImpact();
+                            widget.onPressed();
+                          },
                     borderRadius: BorderRadius.circular(999),
                     splashFactory: InkRipple.splashFactory,
                     splashColor: CecilGoColors.buttonBorderGold.withValues(
@@ -865,23 +979,46 @@ class _SendOtpButtonState extends State<_SendOtpButton>
                     child: Center(
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'Send OTP',
-                            style: GoogleFonts.plusJakartaSans(
-                              color: Colors.white,
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: -0.2,
-                            ),
-                          ),
-                          SizedBox(width: 8 + (4 * t)),
-                          const Icon(
-                            Icons.arrow_forward_rounded,
-                            color: Color(0xFFE89A1E),
-                            size: 19,
-                          ),
-                        ],
+                        children: widget.isLoading
+                            ? [
+                                const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      Colors.white,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Text(
+                                  'Sending OTP...',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    color: Colors.white,
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: -0.2,
+                                  ),
+                                ),
+                              ]
+                            : [
+                                Text(
+                                  'Send OTP',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    color: Colors.white,
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: -0.2,
+                                  ),
+                                ),
+                                SizedBox(width: 8 + (4 * t)),
+                                const Icon(
+                                  Icons.arrow_forward_rounded,
+                                  color: Color(0xFFE89A1E),
+                                  size: 19,
+                                ),
+                              ],
                       ),
                     ),
                   ),

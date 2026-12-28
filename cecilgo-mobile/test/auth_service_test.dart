@@ -102,6 +102,91 @@ void main() {
         ),
       );
     });
+
+    test('forgot-password send -> verify -> reset executes full API flow', () async {
+      final calledPaths = <String>[];
+      final mockClient = MockClient((request) async {
+        calledPaths.add(request.url.path);
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+
+        if (request.url.path.endsWith('/forgot-password/send-otp')) {
+          expect(body['mobile'], '+94 771234567');
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'message': 'OTP sent',
+              'mobile': '+94 771234567',
+              'resendCooldownSeconds': 30,
+              'expiresInSeconds': 300,
+              'devOtp': '4821',
+            }),
+            200,
+          );
+        }
+
+        if (request.url.path.endsWith('/forgot-password/verify-otp')) {
+          expect(body, {'mobile': '+94 771234567', 'code': '4821'});
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'verified': true,
+              'message': 'Verified',
+              'mobile': '+94 771234567',
+              'resetToken': 'tok-xyz-789',
+              'resetTokenExpiresInSeconds': 600,
+            }),
+            200,
+          );
+        }
+
+        if (request.url.path.endsWith('/forgot-password/reset-password')) {
+          expect(body, {
+            'mobile': '+94 771234567',
+            'resetToken': 'tok-xyz-789',
+            'newPassword': 'NewPass@2026',
+          });
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'message': 'Password reset successfully.',
+            }),
+            200,
+          );
+        }
+
+        return http.Response('{}', 404);
+      });
+
+      final service = AuthService(
+        client: mockClient,
+        tokenStorage: TokenStorage.inMemory(),
+        baseUrl: 'http://localhost:5000/api',
+      );
+
+      final sendRes = await service.sendForgotPasswordOtp(
+        mobile: '+94 771234567',
+      );
+      expect(sendRes.devOtp, '4821');
+
+      final verifyRes = await service.verifyForgotPasswordOtp(
+        mobile: sendRes.mobile,
+        code: sendRes.devOtp!,
+      );
+      expect(verifyRes.verified, isTrue);
+      expect(verifyRes.resetToken, 'tok-xyz-789');
+
+      final resetMsg = await service.resetPassword(
+        mobile: verifyRes.mobile,
+        resetToken: verifyRes.resetToken,
+        newPassword: 'NewPass@2026',
+      );
+      expect(resetMsg, 'Password reset successfully.');
+      expect(calledPaths, [
+        '/api/auth/forgot-password/send-otp',
+        '/api/auth/forgot-password/verify-otp',
+        '/api/auth/forgot-password/reset-password',
+      ]);
+    });
   });
 
   group('Screens wired to live AuthService', () {
