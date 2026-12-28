@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../models/auth_models.dart';
+import '../../../services/auth_service.dart';
 import '../../../theme/cecilgo_colors.dart';
 import '../../../theme/cecilgo_routes.dart';
 import '../../../widgets/login/sri_lanka_mobile_field_login.dart';
@@ -17,10 +19,22 @@ class RegisterScreen extends StatefulWidget {
     super.key,
     this.initialRole = CecilGoRole.manager,
     this.onRegisterSubmit,
+    this.onRegisterSuccess,
+    this.authService,
   });
 
   final CecilGoRole initialRole;
+
+  /// Callback invoked when validation succeeds with the registration payload.
+  /// When omitted, [RegisterScreen] submits directly to the live CecilGo
+  /// backend via [authService] (defaults to [AuthService.instance]).
   final ValueChanged<Map<String, dynamic>>? onRegisterSubmit;
+
+  /// Optional callback invoked after live backend registration succeeds.
+  final ValueChanged<AuthResponse>? onRegisterSuccess;
+
+  /// Optional [AuthService] override (useful for tests or custom base URLs).
+  final AuthService? authService;
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -49,6 +63,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _obscureConfirm = true;
   bool _agreedToTerms = false;
   bool _submitted = false;
+  bool _isSubmitting = false;
+
+  AuthService get _authService => widget.authService ?? AuthService.instance;
 
   String? _fullNameError;
   String? _mobileError;
@@ -175,7 +192,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return null;
   }
 
-  void _handleSubmit() {
+  Future<void> _handleSubmit() async {
+    if (_isSubmitting) return;
     FocusManager.instance.primaryFocus?.unfocus();
     final nameErr = _validateFullName(_fullNameController.text);
     final mobErr = _validateMobile(_mobileController.text);
@@ -212,11 +230,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
       digits = digits.substring(1);
     }
 
+    final formattedMobile = '+94 $digits';
+    final trimmedName = _fullNameController.text.trim();
+    final trimmedUserId = _userIdController.text.trim();
+
     final payload = <String, dynamic>{
       'role': _selectedRole.id,
-      'fullName': _fullNameController.text.trim(),
-      'mobile': '+94 $digits',
-      'userId': _userIdController.text.trim(),
+      'fullName': trimmedName,
+      'mobile': formattedMobile,
+      'userId': trimmedUserId,
       'password': _passwordController.text,
     };
 
@@ -225,18 +247,73 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            'Registered ${_selectedRole.label} account (${payload['userId']})',
-            style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w500),
-          ),
-          backgroundColor: const Color(0xFF05331B),
-          behavior: SnackBarBehavior.floating,
-        ),
+    setState(() => _isSubmitting = true);
+    try {
+      final session = await _authService.register(
+        role: _selectedRole.id,
+        fullName: trimmedName,
+        mobile: formattedMobile,
+        userId: trimmedUserId,
+        password: _passwordController.text,
       );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'Registered ${_selectedRole.label} account (${session.user.userId})',
+              style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w500),
+            ),
+            backgroundColor: const Color(0xFF05331B),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+
+      if (widget.onRegisterSuccess != null) {
+        widget.onRegisterSuccess!(session);
+        return;
+      }
+
+      Navigator.of(context).pushReplacement(
+        CecilGoRoutes.slideFade(LoginScreen(initialRole: _selectedRole)),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        switch (e.code) {
+          case 'INVALID_FULL_NAME':
+            _fullNameError = e.message;
+          case 'INVALID_MOBILE':
+          case 'MOBILE_EXISTS':
+            _mobileError = e.message;
+          case 'INVALID_USER_ID':
+          case 'USER_ID_EXISTS':
+          case 'USER_ID_NOT_PREAPPROVED':
+          case 'ROLE_MISMATCH':
+            _userIdError = e.message;
+          case 'WEAK_PASSWORD':
+            _passwordError = e.message;
+        }
+      });
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              e.message,
+              style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w500),
+            ),
+            backgroundColor: const Color(0xFFB42318),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
   }
 
   @override
@@ -744,7 +821,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         const SizedBox(height: 18),
 
                         // Register Now -> Button
-                        _RegisterNowButton(onPressed: _handleSubmit),
+                        _RegisterNowButton(
+                          onPressed: _handleSubmit,
+                          isLoading: _isSubmitting,
+                        ),
                         const SizedBox(height: 14),
 
                         // Already registered? Log In
@@ -1160,9 +1240,13 @@ class _RegisterBackButtonState extends State<_RegisterBackButton>
 }
 
 class _RegisterNowButton extends StatefulWidget {
-  const _RegisterNowButton({required this.onPressed});
+  const _RegisterNowButton({
+    required this.onPressed,
+    this.isLoading = false,
+  });
 
   final VoidCallback onPressed;
+  final bool isLoading;
 
   @override
   State<_RegisterNowButton> createState() => _RegisterNowButtonState();
@@ -1231,17 +1315,21 @@ class _RegisterNowButtonState extends State<_RegisterNowButton>
                 child: Material(
                   color: Colors.transparent,
                   child: InkWell(
-                    onHighlightChanged: (highlighted) {
-                      if (highlighted) {
-                        _controller.forward();
-                      } else {
-                        _controller.reverse();
-                      }
-                    },
-                    onTap: () {
-                      HapticFeedback.lightImpact();
-                      widget.onPressed();
-                    },
+                    onHighlightChanged: widget.isLoading
+                        ? null
+                        : (highlighted) {
+                            if (highlighted) {
+                              _controller.forward();
+                            } else {
+                              _controller.reverse();
+                            }
+                          },
+                    onTap: widget.isLoading
+                        ? null
+                        : () {
+                            HapticFeedback.lightImpact();
+                            widget.onPressed();
+                          },
                     borderRadius: BorderRadius.circular(999),
                     splashFactory: InkRipple.splashFactory,
                     splashColor: CecilGoColors.buttonBorderGold.withValues(
@@ -1257,23 +1345,47 @@ class _RegisterNowButtonState extends State<_RegisterNowButton>
                           fit: BoxFit.scaleDown,
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'Register Now',
-                                style: GoogleFonts.plusJakartaSans(
-                                  color: Colors.white,
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: -0.2,
-                                ),
-                              ),
-                              SizedBox(width: 8 + (4 * t)),
-                              const Icon(
-                                Icons.arrow_forward_rounded,
-                                color: Colors.white,
-                                size: 19,
-                              ),
-                            ],
+                            children: widget.isLoading
+                                ? [
+                                    const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.2,
+                                        valueColor:
+                                            AlwaysStoppedAnimation<Color>(
+                                          Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Text(
+                                      'Registering...',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        color: Colors.white,
+                                        fontSize: 15.5,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: -0.2,
+                                      ),
+                                    ),
+                                  ]
+                                : [
+                                    Text(
+                                      'Register Now',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        color: Colors.white,
+                                        fontSize: 15.5,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: -0.2,
+                                      ),
+                                    ),
+                                    SizedBox(width: 8 + (4 * t)),
+                                    const Icon(
+                                      Icons.arrow_forward_rounded,
+                                      color: Colors.white,
+                                      size: 19,
+                                    ),
+                                  ],
                           ),
                         ),
                       ),

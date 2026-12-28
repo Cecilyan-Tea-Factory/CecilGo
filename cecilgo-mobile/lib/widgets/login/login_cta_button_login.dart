@@ -9,9 +9,11 @@ class LoginShiftButton extends StatefulWidget {
   const LoginShiftButton({
     super.key,
     required this.onPressed,
+    this.isLoading = false,
   });
 
   final VoidCallback onPressed;
+  final bool isLoading;
 
   @override
   State<LoginShiftButton> createState() => _LoginShiftButtonState();
@@ -85,17 +87,21 @@ class _LoginShiftButtonState extends State<LoginShiftButton>
                 child: Material(
                   color: Colors.transparent,
                   child: InkWell(
-                    onHighlightChanged: (highlighted) {
-                      if (highlighted) {
-                        _controller.forward();
-                      } else {
-                        _controller.reverse();
-                      }
-                    },
-                    onTap: () {
-                      HapticFeedback.lightImpact();
-                      widget.onPressed();
-                    },
+                    onHighlightChanged: widget.isLoading
+                        ? null
+                        : (highlighted) {
+                            if (highlighted) {
+                              _controller.forward();
+                            } else {
+                              _controller.reverse();
+                            }
+                          },
+                    onTap: widget.isLoading
+                        ? null
+                        : () {
+                            HapticFeedback.lightImpact();
+                            widget.onPressed();
+                          },
                     borderRadius: BorderRadius.circular(999),
                     splashFactory: InkRipple.splashFactory,
                     splashColor:
@@ -105,23 +111,46 @@ class _LoginShiftButtonState extends State<LoginShiftButton>
                     child: Center(
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'Log In to Shift',
-                            style: GoogleFonts.plusJakartaSans(
-                              color: Colors.white,
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: -0.2,
-                            ),
-                          ),
-                          SizedBox(width: 8 + (4 * t)),
-                          const Icon(
-                            Icons.arrow_forward_rounded,
-                            color: Colors.white,
-                            size: 19,
-                          ),
-                        ],
+                        children: widget.isLoading
+                            ? [
+                                const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      Colors.white,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Text(
+                                  'Logging In...',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    color: Colors.white,
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: -0.2,
+                                  ),
+                                ),
+                              ]
+                            : [
+                                Text(
+                                  'Log In to Shift',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    color: Colors.white,
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: -0.2,
+                                  ),
+                                ),
+                                SizedBox(width: 8 + (4 * t)),
+                                const Icon(
+                                  Icons.arrow_forward_rounded,
+                                  color: Colors.white,
+                                  size: 19,
+                                ),
+                              ],
                       ),
                     ),
                   ),

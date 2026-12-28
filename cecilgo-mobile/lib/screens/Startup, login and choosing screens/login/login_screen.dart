@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../models/auth_models.dart';
+import '../../../services/auth_service.dart';
 import '../../../theme/cecilgo_routes.dart';
 import '../../../widgets/cecilgo_logo_mark_welcomescreen.dart';
 import '../../../widgets/login/background_painter_login.dart';
@@ -23,13 +25,23 @@ class LoginScreen extends StatefulWidget {
     super.key,
     this.initialRole = CecilGoRole.manager,
     this.onLoginSubmit,
+    this.onLoginSuccess,
+    this.authService,
   });
 
   final CecilGoRole initialRole;
 
   /// Callback invoked when validation succeeds with
   /// `{ 'role': ..., 'identifier': ..., 'password': ..., 'rememberDevice': ... }`.
+  /// When omitted, [LoginScreen] submits directly to the live CecilGo backend
+  /// via [authService] (defaults to [AuthService.instance]).
   final ValueChanged<Map<String, dynamic>>? onLoginSubmit;
+
+  /// Optional callback invoked after live backend authentication succeeds.
+  final ValueChanged<AuthResponse>? onLoginSuccess;
+
+  /// Optional [AuthService] override (useful for tests or custom base URLs).
+  final AuthService? authService;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -49,8 +61,11 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _obscurePassword = true;
   bool _rememberDevice = true;
   bool _submitted = false;
+  bool _isSubmitting = false;
   String? _identifierError;
   String? _passwordError;
+
+  AuthService get _authService => widget.authService ?? AuthService.instance;
 
   @override
   void initState() {
@@ -120,7 +135,8 @@ class _LoginScreenState extends State<LoginScreen> {
     return null;
   }
 
-  void _handleSubmit() {
+  Future<void> _handleSubmit() async {
+    if (_isSubmitting) return;
     FocusScope.of(context).unfocus();
     final idErr = _validateIdentifier(_identifierController.text);
     final pwErr = _validatePassword(_passwordController.text);
@@ -158,16 +174,56 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Logging in as ${_selectedRole.label} (${payload['identifier']})...',
-          style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w500),
-        ),
-        backgroundColor: const Color(0xFF05331B),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    setState(() => _isSubmitting = true);
+    try {
+      final session = await _authService.login(
+        role: _selectedRole.id,
+        identifier: formattedIdentifier,
+        password: _passwordController.text,
+        rememberDevice: _rememberDevice,
+      );
+
+      if (!mounted) return;
+      widget.onLoginSuccess?.call(session);
+
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'Welcome back, ${session.user.fullName} (${session.user.userId})',
+              style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w500),
+            ),
+            backgroundColor: const Color(0xFF05331B),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        if (e.code == 'INVALID_USER_ID' || e.code == 'INVALID_MOBILE') {
+          _identifierError = e.message;
+        } else if (e.code == 'INVALID_CREDENTIALS') {
+          _passwordError = e.message;
+        }
+      });
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              e.message,
+              style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w500),
+            ),
+            backgroundColor: const Color(0xFFB42318),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
   }
 
   void _navigateToRegister() {
@@ -585,7 +641,10 @@ class _LoginScreenState extends State<LoginScreen> {
                           const SizedBox(height: 18),
 
                           // Main CTA Button
-                          LoginShiftButton(onPressed: _handleSubmit),
+                          LoginShiftButton(
+                            onPressed: _handleSubmit,
+                            isLoading: _isSubmitting,
+                          ),
 
                           const SizedBox(height: 16),
 
