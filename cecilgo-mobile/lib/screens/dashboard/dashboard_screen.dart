@@ -7,6 +7,7 @@ import '../../models/fleet_preview_models.dart';
 import '../../services/auth_service.dart';
 import '../../theme/cecilgo_colors.dart';
 import '../../theme/cecilgo_routes.dart';
+import '../../widgets/dashboard/cecilgo_floating_bottom_bar.dart';
 import '../../widgets/dashboard/dashboard_fleet_cards.dart';
 import '../Startup, login and choosing screens/getstarted/welcome_screen.dart';
 
@@ -16,17 +17,19 @@ class DashboardScreen extends StatefulWidget {
     super.key,
     required this.user,
     this.authService,
+    this.initialTab = CecilGoNavTab.home,
   });
 
   final CecilGoUser user;
   final AuthService? authService;
+  final CecilGoNavTab initialTab;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  int _selectedTab = 0;
+  late int _selectedTab;
   FleetVehicleStatus? _fleetFilter;
   String _searchQuery = '';
   int _selectedMapVehicleIndex = 0;
@@ -42,6 +45,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedTab = widget.initialTab.index;
     _alerts = List<FleetAlertItem>.from(CecilGoSampleFleet.alerts);
   }
 
@@ -107,229 +111,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  void _showAccountSheet() {
-    HapticFeedback.selectionClick();
-    CecilGoRoutes.showBlurredSheet<void>(
-      context,
-      barrierLabel: 'Dismiss Account Details',
-      builder: (sheetContext) {
-        return Material(
-          color: Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(22, 12, 22, 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFCAD7CF),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 24,
-                        backgroundColor: const Color(0xFF05331B),
-                        child: Text(
-                          widget.user.fullName.isNotEmpty
-                              ? widget.user.fullName[0].toUpperCase()
-                              : 'C',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              widget.user.fullName,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w800,
-                                color: const Color(0xFF0E2919),
-                              ),
-                            ),
-                            Text(
-                              '$_roleBadgeLabel  •  ${widget.user.userId}',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: const Color(0xFF4F6458),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF4F9F6),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFE0ECE4)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.phone_android_rounded,
-                          size: 18,
-                          color: CecilGoColors.forestPin,
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          widget.user.mobile,
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF102A1B),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  SizedBox(
-                    height: 46,
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.of(sheetContext).pop();
-                        _handleLogout();
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFB42318),
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                      icon: const Icon(Icons.logout_rounded, size: 18),
-                      label: Text(
-                        'Log Out of Shift',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: CecilGoColors.mintBackgroundTop,
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              CecilGoColors.mintBackgroundTop,
-              CecilGoColors.mintBackgroundBottom,
-            ],
-          ),
-        ),
-        child: SafeArea(
-          bottom: false,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: IndexedStack(
-                index: _selectedTab,
-                children: [
-                  _buildOverviewTab(),
-                  _buildLiveMapTab(),
-                  _buildFleetTab(),
-                  _buildAlertsTab(),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-      bottomNavigationBar: _buildBottomNav(),
-    );
-  }
-
-  Widget _buildBottomNav() {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFDCEAE1))),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x120E3B20),
-            blurRadius: 16,
-            offset: Offset(0, -4),
-          ),
+    return CecilGoSectionScaffold(
+      selectedIndex: _selectedTab,
+      onItemSelected: _selectTab,
+      unreadAlertsCount: _unreadAlertCount,
+      body: IndexedStack(
+        index: _selectedTab,
+        children: [
+          _buildOverviewTab(),
+          _buildLiveMapTab(),
+          _buildFleetTab(),
+          _buildDriversTab(),
+          _buildReportsAndAlertsTab(),
+          _buildProfileTab(),
         ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: Center(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              child: Row(
-                children: [
-                  _NavItem(
-                    icon: Icons.dashboard_rounded,
-                    label: 'Overview',
-                    selected: _selectedTab == 0,
-                    onTap: () => _selectTab(0),
-                  ),
-                  _NavItem(
-                    icon: Icons.map_rounded,
-                    label: 'Live Map',
-                    selected: _selectedTab == 1,
-                    onTap: () => _selectTab(1),
-                  ),
-                  _NavItem(
-                    icon: Icons.local_shipping_rounded,
-                    label: 'Fleet',
-                    selected: _selectedTab == 2,
-                    onTap: () => _selectTab(2),
-                  ),
-                  _NavItem(
-                    icon: Icons.notifications_rounded,
-                    label: 'Alerts',
-                    badgeCount: _unreadAlertCount,
-                    selected: _selectedTab == 3,
-                    onTap: () => _selectTab(3),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -350,7 +147,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       physics: const BouncingScrollPhysics(
         parent: AlwaysScrollableScrollPhysics(),
       ),
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 100),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -413,10 +210,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               const SizedBox(width: 8),
               InkWell(
-                onTap: _showAccountSheet,
+                onTap: () => _selectTab(CecilGoNavTab.profile.index),
                 borderRadius: BorderRadius.circular(999),
                 child: Tooltip(
-                  message: 'Account & Logout',
+                  message: 'Open Profile',
                   child: Container(
                     width: 40,
                     height: 40,
@@ -588,7 +385,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   icon: Icons.timer_outlined,
                   iconBg: const Color(0xFFFEF3D6),
                   iconColor: const Color(0xFF9E6600),
-                  onTap: () => setState(() => _selectedTab = 3),
+                  onTap: () => _selectTab(4),
                 ),
               ),
             ],
@@ -619,7 +416,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   icon: Icons.notifications_active_outlined,
                   iconBg: const Color(0xFFFDE8E8),
                   iconColor: const Color(0xFFB42318),
-                  onTap: () => setState(() => _selectedTab = 3),
+                  onTap: () => _selectTab(4),
                 ),
               ),
             ],
@@ -677,7 +474,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final selected = vehicles[_selectedMapVehicleIndex];
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 92),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -959,7 +756,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     physics: const BouncingScrollPhysics(
                       parent: AlwaysScrollableScrollPhysics(),
                     ),
-                    padding: const EdgeInsets.only(bottom: 20),
+                    padding: const EdgeInsets.only(bottom: 96),
                     itemCount: items.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
@@ -977,14 +774,146 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // TAB 3: ALERTS & SHIFT ACCOUNT
+  // TAB 3: DRIVERS & SHIFT ASSIGNMENTS (M3 PREVIEW)
   // ---------------------------------------------------------------------------
-  Widget _buildAlertsTab() {
+  Widget _buildDriversTab() {
+    final assignedVehicles = CecilGoSampleFleet.vehicles
+        .where((v) => v.driverName != 'Unassigned')
+        .toList();
+
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(
         parent: AlwaysScrollableScrollPhysics(),
       ),
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 100),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Assigned Drivers',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: const Color(0xFF0E2919),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Active shift assignments across Cecilyan Tea Factory divisions',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+              color: const Color(0xFF56685E),
+            ),
+          ),
+          const SizedBox(height: 14),
+          for (final vehicle in assignedVehicles) ...[
+            Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              child: InkWell(
+                onTap: () => showVehicleDetailSheet(context, vehicle),
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFFDCEAE1)),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x0B0E3B20),
+                        blurRadius: 12,
+                        offset: Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 22,
+                        backgroundColor: const Color(0xFFE7F5EC),
+                        child: Text(
+                          vehicle.driverName.isNotEmpty
+                              ? vehicle.driverName[0].toUpperCase()
+                              : 'D',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: CecilGoColors.forestPin,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              vehicle.driverName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFF0E2919),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${vehicle.registrationNumber}  •  ${vehicle.driverPhone}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF56685E),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: vehicle.status.badgeBg,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          vehicle.status == FleetVehicleStatus.parked
+                              ? 'Standby'
+                              : 'On Shift',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: vehicle.status.badgeText,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // TAB 4: REPORTS & FLEET ALERTS (M7 PREVIEW)
+  // ---------------------------------------------------------------------------
+  Widget _buildReportsAndAlertsTab() {
+    return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 100),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -992,7 +921,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             children: [
               Expanded(
                 child: Text(
-                  'Fleet Alerts',
+                  'Reports & Alerts',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
@@ -1019,6 +948,44 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ),
             ],
+          ),
+          const SizedBox(height: 10),
+
+          // Today's Operational Summary Strip
+          Row(
+            children: [
+              Expanded(
+                child: DashboardKpiCard(
+                  title: 'Distance Today',
+                  value: '184 km',
+                  subtitle: 'Across 4 routes',
+                  icon: Icons.timeline_rounded,
+                  iconBg: const Color(0xFFDFF6E6),
+                  iconColor: const Color(0xFF0F6B35),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: DashboardKpiCard(
+                  title: 'Avg Fleet Speed',
+                  value: '41 km/h',
+                  subtitle: 'Normal transit',
+                  icon: Icons.speed_rounded,
+                  iconBg: const Color(0xFFFEF3D6),
+                  iconColor: const Color(0xFF9E6600),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          Text(
+            'Recent Fleet Alerts',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: const Color(0xFF0E2919),
+            ),
           ),
           const SizedBox(height: 10),
 
@@ -1104,16 +1071,110 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             const SizedBox(height: 10),
           ],
+        ],
+      ),
+    );
+  }
 
-          const SizedBox(height: 8),
+  // ---------------------------------------------------------------------------
+  // TAB 5: PROFILE & SESSION SETTINGS
+  // ---------------------------------------------------------------------------
+  Widget _buildProfileTab() {
+    return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 100),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Account Profile',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: const Color(0xFF0E2919),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: const Color(0xFFDCEAE1)),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x0D0E3B20),
+                  blurRadius: 14,
+                  offset: Offset(0, 5),
+                ),
+              ],
+            ),
+            child: Column(
+              children: [
+                CircleAvatar(
+                  radius: 34,
+                  backgroundColor: const Color(0xFF05331B),
+                  child: Text(
+                    widget.user.fullName.isNotEmpty
+                        ? widget.user.fullName[0].toUpperCase()
+                        : 'C',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  widget.user.fullName,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF0E2919),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '$_roleBadgeLabel  •  ${widget.user.userId}',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: CecilGoColors.forestPin,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _ProfileInfoRow(
+                  icon: Icons.badge_outlined,
+                  label: 'User ID',
+                  value: widget.user.userId,
+                ),
+                const SizedBox(height: 8),
+                _ProfileInfoRow(
+                  icon: Icons.phone_android_rounded,
+                  label: 'Registered Mobile',
+                  value: widget.user.mobile,
+                ),
+                const SizedBox(height: 8),
+                _ProfileInfoRow(
+                  icon: Icons.verified_user_outlined,
+                  label: 'Access Role',
+                  value: _roleBadgeLabel,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
           SizedBox(
-            height: 46,
-            child: OutlinedButton.icon(
+            height: 48,
+            child: ElevatedButton.icon(
               onPressed: _isLoggingOut ? null : _handleLogout,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFFB42318),
-                side: const BorderSide(color: Color(0xFFE7B8B5)),
-                backgroundColor: Colors.white,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFB42318),
+                foregroundColor: Colors.white,
+                elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(999),
                 ),
@@ -1122,7 +1183,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               label: Text(
                 _isLoggingOut ? 'Signing Out...' : 'Log Out of Shift',
                 style: GoogleFonts.plusJakartaSans(
-                  fontSize: 14,
+                  fontSize: 14.5,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -1134,86 +1195,56 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 }
 
-class _NavItem extends StatelessWidget {
-  const _NavItem({
+class _ProfileInfoRow extends StatelessWidget {
+  const _ProfileInfoRow({
     required this.icon,
     required this.label,
-    required this.selected,
-    required this.onTap,
-    this.badgeCount = 0,
+    required this.value,
   });
 
   final IconData icon;
   final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  final int badgeCount;
+  final String value;
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onTap();
-        },
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF4F9F6),
         borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Icon(
-                    icon,
-                    size: 22,
-                    color: selected
-                        ? const Color(0xFF05331B)
-                        : const Color(0xFF7B8C83),
+        border: Border.all(color: const Color(0xFFE0ECE4)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: CecilGoColors.forestPin),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF5D7065),
                   ),
-                  if (badgeCount > 0)
-                    Positioned(
-                      right: -6,
-                      top: -4,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4.5,
-                          vertical: 1,
-                        ),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFD92626),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Text(
-                          '$badgeCount',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 11,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-                  color: selected
-                      ? const Color(0xFF05331B)
-                      : const Color(0xFF6B7D73),
                 ),
-              ),
-            ],
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF102A1B),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

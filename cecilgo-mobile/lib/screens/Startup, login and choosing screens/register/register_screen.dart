@@ -338,55 +338,65 @@ class _RegisterScreenState extends State<RegisterScreen> {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
-              child: Stack(
-                children: [
-                  NotificationListener<ScrollNotification>(
-                    onNotification: (notification) {
-                      if (notification is ScrollUpdateNotification) {
-                        final delta = notification.scrollDelta ?? 0.0;
-                        final next = (delta * -0.0016).clamp(-0.038, 0.038);
-                        if ((next - _scrollTilt.value).abs() > 0.0015) {
-                          _scrollTilt.value = next;
-                        }
-                      } else if (notification is ScrollEndNotification) {
-                        if (_scrollTilt.value != 0.0) {
-                          _scrollTilt.value = 0.0;
-                        }
-                      }
-                      return false;
-                    },
-                    child: SingleChildScrollView(
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                      physics: const BouncingScrollPhysics(
-                        parent: AlwaysScrollableScrollPhysics(),
-                      ),
-                      padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
-                      child: ValueListenableBuilder<double>(
-                        valueListenable: _scrollTilt,
-                        builder: (context, tilt, child) {
-                          return TweenAnimationBuilder<double>(
-                            tween: Tween<double>(end: tilt),
-                            duration: const Duration(milliseconds: 140),
-                            curve: Curves.easeOutCubic,
-                            builder: (context, smoothTilt, innerChild) {
-                              return Transform(
-                                alignment: Alignment.center,
-                                transform: Matrix4.identity()
-                                  ..setEntry(3, 2, 0.0006)
-                                  ..rotateX(smoothTilt),
-                                child: innerChild,
-                              );
-                            },
-                            child: child,
+              child: NotificationListener<ScrollNotification>(
+                onNotification: (notification) {
+                  if (notification is ScrollUpdateNotification) {
+                    final delta = notification.scrollDelta ?? 0.0;
+                    final next = (delta * -0.0016).clamp(-0.038, 0.038);
+                    if ((next - _scrollTilt.value).abs() > 0.0015) {
+                      _scrollTilt.value = next;
+                    }
+                  } else if (notification is ScrollEndNotification) {
+                    if (_scrollTilt.value != 0.0) {
+                      _scrollTilt.value = 0.0;
+                    }
+                  }
+                  return false;
+                },
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  physics: const BouncingScrollPhysics(
+                    parent: AlwaysScrollableScrollPhysics(),
+                  ),
+                  padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: _scrollTilt,
+                    builder: (context, tilt, child) {
+                      return TweenAnimationBuilder<double>(
+                        tween: Tween<double>(end: tilt),
+                        duration: const Duration(milliseconds: 140),
+                        curve: Curves.easeOutCubic,
+                        builder: (context, smoothTilt, innerChild) {
+                          return Transform(
+                            alignment: Alignment.center,
+                            transform: Matrix4.identity()
+                              ..setEntry(3, 2, 0.0006)
+                              ..rotateX(smoothTilt),
+                            child: innerChild,
                           );
                         },
-                        child: RepaintBoundary(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                        child: child,
+                      );
+                    },
+                    child: RepaintBoundary(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // Top Branding & Back Button (scrolls with header so it never overlaps inputs)
+                          Stack(
+                            alignment: Alignment.center,
                             children: [
-                        // Top Branding & Title
-                        const Center(child: OnboardingWordmark()),
+                              const Center(child: OnboardingWordmark()),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: _RegisterBackButton(
+                                  onPressed: () =>
+                                      Navigator.of(context).maybePop(),
+                                ),
+                              ),
+                            ],
+                          ),
                         const SizedBox(height: 10),
                         Text(
                           'Register Your Account',
@@ -872,21 +882,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
               ),
             ),
-
-                  // Top-left back button back to WelcomeRoleScreen
-                  Positioned(
-                    top: 12,
-                    left: 18,
-                    child: _RegisterBackButton(
-                      onPressed: () => Navigator.of(context).maybePop(),
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ),
         ),
       ),
+    ),
     );
   }
 }

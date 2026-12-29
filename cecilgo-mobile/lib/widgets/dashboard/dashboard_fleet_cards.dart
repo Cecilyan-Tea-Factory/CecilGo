@@ -68,13 +68,24 @@ class DashboardKpiCard extends StatelessWidget {
                     ),
                     child: Icon(icon, color: iconColor, size: 20),
                   ),
-                  Text(
-                    value,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      color: const Color(0xFF0E2919),
-                      letterSpacing: -0.5,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          value,
+                          maxLines: 1,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFF0E2919),
+                            letterSpacing: -0.5,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ],
