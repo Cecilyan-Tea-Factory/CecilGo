@@ -365,30 +365,45 @@ void main() {
         await tester.tap(find.text('Log In to Shift'));
         await tester.pumpAndSettle();
 
-        // Routed into DashboardScreen
+        // Routed into DashboardScreen (Home pill active by default)
         expect(find.byType(DashboardScreen), findsOneWidget);
+        expect(find.text('Home'), findsOneWidget);
         expect(find.text('John Perera'), findsOneWidget);
         expect(find.text('Cecilyan Tea Factory Fleet'), findsOneWidget);
         expect(find.text('MGR-40'), findsOneWidget);
 
-        // Switch to Live Map tab
-        await tester.tap(find.text('Live Map'));
+        // Switch to Live Map tab via floating bottom bar tooltip
+        await tester.tap(find.byTooltip('Live Map'));
         await tester.pumpAndSettle();
+        expect(find.text('Map'), findsOneWidget);
         expect(find.text('Live Fleet Map'), findsOneWidget);
 
-        // Switch to Fleet tab and filter by Idling
-        await tester.tap(find.text('Fleet'));
+        // Switch to Vehicle tab -> expands into green bordered "Vehicle" pill
+        await tester.tap(find.byTooltip('Vehicle'));
         await tester.pumpAndSettle();
+        expect(find.text('Vehicle'), findsOneWidget);
         expect(find.text('Fleet Vehicles & Drivers'), findsOneWidget);
 
-        // Switch to Alerts tab and mark all read
-        await tester.tap(find.text('Alerts'));
+        // Switch to Drivers tab
+        await tester.tap(find.byTooltip('Drivers'));
         await tester.pumpAndSettle();
-        expect(find.text('Fleet Alerts'), findsOneWidget);
+        expect(find.text('Drivers'), findsOneWidget);
+        expect(find.text('Assigned Drivers'), findsOneWidget);
+
+        // Switch to Reports tab and mark all alerts read
+        await tester.tap(find.byTooltip('Reports'));
+        await tester.pumpAndSettle();
+        expect(find.text('Reports'), findsOneWidget);
+        expect(find.text('Reports & Alerts'), findsOneWidget);
         await tester.tap(find.text('Mark all read'));
         await tester.pumpAndSettle();
 
-        // Log out returns to WelcomeScreen
+        // Switch to Profile tab and log out -> returns to WelcomeScreen
+        await tester.tap(find.byTooltip('Profile'));
+        await tester.pumpAndSettle();
+        expect(find.text('Profile'), findsOneWidget);
+        expect(find.text('Account Profile'), findsOneWidget);
+
         await tester.ensureVisible(find.text('Log Out of Shift'));
         await tester.tap(find.text('Log Out of Shift'));
         await tester.pumpAndSettle();
