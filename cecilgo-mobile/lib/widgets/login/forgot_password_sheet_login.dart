@@ -93,6 +93,8 @@ class _ForgotPasswordPopupState extends State<_ForgotPasswordPopup> {
   bool _suppressKeyboardInset = false;
   String _submittedPhone = '';
   String? _errorText;
+  String? _devOtp;
+  String? _resendErrorText;
   String? _otpErrorMessage;
   bool _isSendingOtp = false;
   Timer? _verifiedRedirectTimer;
@@ -172,14 +174,17 @@ class _ForgotPasswordPopupState extends State<_ForgotPasswordPopup> {
     }
 
     final formatted = '+94 $digits';
+    String? receivedDevOtp;
 
     if (widget.onSendOtpAsync != null) {
       setState(() {
         _isSendingOtp = true;
         _errorText = null;
+        _resendErrorText = null;
       });
       try {
-        await widget.onSendOtpAsync!(formatted);
+        final sendRes = await widget.onSendOtpAsync!(formatted);
+        receivedDevOtp = sendRes.devOtp;
         if (!mounted) return;
       } on ApiException catch (e) {
         if (!mounted) return;
@@ -204,11 +209,37 @@ class _ForgotPasswordPopupState extends State<_ForgotPasswordPopup> {
     setState(() {
       _isSendingOtp = false;
       _errorText = null;
+      _resendErrorText = null;
+      _devOtp = receivedDevOtp;
       _submittedPhone = formatted;
       _suppressKeyboardInset = true;
       _isForwardTransition = true;
       _step = _ForgotFlowStep.verifyOtp;
     });
+  }
+
+  Future<void> _handleResendOtp() async {
+    if (widget.onSendOtpAsync != null) {
+      setState(() => _resendErrorText = null);
+      try {
+        final sendRes = await widget.onSendOtpAsync!(_submittedPhone);
+        if (!mounted) return;
+        setState(() {
+          _devOtp = sendRes.devOtp;
+          _resendErrorText = null;
+        });
+      } on ApiException catch (e) {
+        if (!mounted) return;
+        setState(() => _resendErrorText = e.message);
+      } catch (_) {
+        if (!mounted) return;
+        setState(
+          () => _resendErrorText = 'Could not resend OTP. Please try again.',
+        );
+      }
+      return;
+    }
+    widget.onResendOtp?.call(_submittedPhone);
   }
 
   Future<void> _handleOtpSubmitted(String code) async {
@@ -433,15 +464,16 @@ class _ForgotPasswordPopupState extends State<_ForgotPasswordPopup> {
                         _ForgotFlowStep.verifyOtp => VerificationStepContent(
                           key: const ValueKey<String>('verify_step'),
                           phoneNumber: _submittedPhone,
+                          devOtp: _devOtp,
+                          externalErrorText: _resendErrorText,
                           onEditPhone: () {
                             setState(() {
                               _isForwardTransition = false;
+                              _resendErrorText = null;
                               _step = _ForgotFlowStep.enterPhone;
                             });
                           },
-                          onResendOtp: () {
-                            widget.onResendOtp?.call(_submittedPhone);
-                          },
+                          onResendOtp: _handleResendOtp,
                           onVerifyOtp: _handleOtpSubmitted,
                           onContactSupport: () {
                             widget.onContactSupport?.call();

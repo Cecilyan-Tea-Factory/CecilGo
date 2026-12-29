@@ -251,68 +251,8 @@ class _LoginScreenState extends State<LoginScreen> {
     await showForgotPasswordPopup(
       context,
       initialPhone: initialPhone ?? _identifierController.text.trim(),
-      onSendOtpAsync: (phone) async {
-        final response = await _authService.sendForgotPasswordOtp(
-          mobile: phone,
-        );
-        if (mounted && response.devOtp != null) {
-          ScaffoldMessenger.of(context)
-            ..clearSnackBars()
-            ..showSnackBar(
-              SnackBar(
-                content: Text(
-                  'Verification code sent to $phone (Dev OTP: ${response.devOtp})',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                backgroundColor: const Color(0xFF05331B),
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
-        }
-        return response;
-      },
-      onResendOtp: (phone) async {
-        try {
-          final response = await _authService.sendForgotPasswordOtp(
-            mobile: phone,
-          );
-          if (!mounted) return;
-          final otpSuffix = response.devOtp != null
-              ? ' (Dev OTP: ${response.devOtp})'
-              : '';
-          ScaffoldMessenger.of(context)
-            ..clearSnackBars()
-            ..showSnackBar(
-              SnackBar(
-                content: Text(
-                  '4-digit verification code resent to $phone$otpSuffix',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                backgroundColor: const Color(0xFF05331B),
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
-        } on ApiException catch (e) {
-          if (!mounted) return;
-          ScaffoldMessenger.of(context)
-            ..clearSnackBars()
-            ..showSnackBar(
-              SnackBar(
-                content: Text(
-                  e.message,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                backgroundColor: const Color(0xFFB42318),
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
-        }
+      onSendOtpAsync: (phone) {
+        return _authService.sendForgotPasswordOtp(mobile: phone);
       },
       onVerifyOtpAsync: (phone, code) {
         return _authService.verifyForgotPasswordOtp(
