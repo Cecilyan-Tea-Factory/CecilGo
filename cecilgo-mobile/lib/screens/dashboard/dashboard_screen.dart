@@ -17,17 +17,19 @@ class DashboardScreen extends StatefulWidget {
     super.key,
     required this.user,
     this.authService,
+    this.initialTab = CecilGoNavTab.home,
   });
 
   final CecilGoUser user;
   final AuthService? authService;
+  final CecilGoNavTab initialTab;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  int _selectedTab = 0;
+  late int _selectedTab;
   FleetVehicleStatus? _fleetFilter;
   String _searchQuery = '';
   int _selectedMapVehicleIndex = 0;
@@ -43,6 +45,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedTab = widget.initialTab.index;
     _alerts = List<FleetAlertItem>.from(CecilGoSampleFleet.alerts);
   }
 
@@ -108,179 +111,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  void _showAccountSheet() {
-    HapticFeedback.selectionClick();
-    CecilGoRoutes.showBlurredSheet<void>(
-      context,
-      barrierLabel: 'Dismiss Account Details',
-      builder: (sheetContext) {
-        return Material(
-          color: Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(22, 12, 22, 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFCAD7CF),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 24,
-                        backgroundColor: const Color(0xFF05331B),
-                        child: Text(
-                          widget.user.fullName.isNotEmpty
-                              ? widget.user.fullName[0].toUpperCase()
-                              : 'C',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              widget.user.fullName,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w800,
-                                color: const Color(0xFF0E2919),
-                              ),
-                            ),
-                            Text(
-                              '$_roleBadgeLabel  •  ${widget.user.userId}',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: const Color(0xFF4F6458),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF4F9F6),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFE0ECE4)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.phone_android_rounded,
-                          size: 18,
-                          color: CecilGoColors.forestPin,
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          widget.user.mobile,
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF102A1B),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  SizedBox(
-                    height: 46,
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.of(sheetContext).pop();
-                        _handleLogout();
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFB42318),
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                      icon: const Icon(Icons.logout_rounded, size: 18),
-                      label: Text(
-                        'Log Out of Shift',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: CecilGoColors.mintBackgroundTop,
-      extendBody: true,
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              CecilGoColors.mintBackgroundTop,
-              CecilGoColors.mintBackgroundBottom,
-            ],
-          ),
-        ),
-        child: SafeArea(
-          bottom: false,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: IndexedStack(
-                index: _selectedTab,
-                children: [
-                  _buildOverviewTab(),
-                  _buildLiveMapTab(),
-                  _buildFleetTab(),
-                  _buildDriversTab(),
-                  _buildReportsAndAlertsTab(),
-                  _buildProfileTab(),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-      bottomNavigationBar: CecilGoFloatingBottomBar(
-        selectedIndex: _selectedTab,
-        onItemSelected: _selectTab,
-        unreadAlertsCount: _unreadAlertCount,
+    return CecilGoSectionScaffold(
+      selectedIndex: _selectedTab,
+      onItemSelected: _selectTab,
+      unreadAlertsCount: _unreadAlertCount,
+      body: IndexedStack(
+        index: _selectedTab,
+        children: [
+          _buildOverviewTab(),
+          _buildLiveMapTab(),
+          _buildFleetTab(),
+          _buildDriversTab(),
+          _buildReportsAndAlertsTab(),
+          _buildProfileTab(),
+        ],
       ),
     );
   }
@@ -364,10 +210,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               const SizedBox(width: 8),
               InkWell(
-                onTap: _showAccountSheet,
+                onTap: () => _selectTab(CecilGoNavTab.profile.index),
                 borderRadius: BorderRadius.circular(999),
                 child: Tooltip(
-                  message: 'Account & Logout',
+                  message: 'Open Profile',
                   child: Container(
                     width: 40,
                     height: 40,

@@ -5,6 +5,80 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../theme/cecilgo_colors.dart';
+
+/// Shared navigation tabs for both Manager and Admin sections of CecilGo.
+enum CecilGoNavTab {
+  home(label: 'Home', tooltip: 'Home'),
+  map(label: 'Map', tooltip: 'Live Map'),
+  vehicle(label: 'Vehicle', tooltip: 'Vehicle'),
+  drivers(label: 'Drivers', tooltip: 'Drivers'),
+  reports(label: 'Reports', tooltip: 'Reports'),
+  profile(label: 'Profile', tooltip: 'Profile');
+
+  const CecilGoNavTab({
+    required this.label,
+    required this.tooltip,
+  });
+
+  final String label;
+  final String tooltip;
+}
+
+/// Reusable page scaffold that keeps the liquid-morphing
+/// [CecilGoFloatingBottomBar] visible across all Manager and Admin section
+/// screens with consistent mint background framing and safe areas.
+class CecilGoSectionScaffold extends StatelessWidget {
+  const CecilGoSectionScaffold({
+    super.key,
+    required this.selectedIndex,
+    required this.onItemSelected,
+    required this.body,
+    this.unreadAlertsCount = 0,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onItemSelected;
+  final Widget body;
+  final int unreadAlertsCount;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: CecilGoColors.mintBackgroundTop,
+      extendBody: true,
+      body: Container(
+        width: double.infinity,
+        height: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              CecilGoColors.mintBackgroundTop,
+              CecilGoColors.mintBackgroundBottom,
+            ],
+          ),
+        ),
+        child: SafeArea(
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: body,
+            ),
+          ),
+        ),
+      ),
+      bottomNavigationBar: CecilGoFloatingBottomBar(
+        selectedIndex: selectedIndex,
+        onItemSelected: onItemSelected,
+        unreadAlertsCount: unreadAlertsCount,
+      ),
+    );
+  }
+}
+
 /// Floating capsule bottom navigation bar for CecilGo featuring a fluid
 /// liquid-droplet morphing pill transition across all 6 tabs:
 /// Home | Map | Vehicle | Drivers | Reports | Profile

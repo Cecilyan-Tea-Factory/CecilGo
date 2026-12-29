@@ -12,6 +12,7 @@ import 'package:flutter_application_1/screens/Startup, login and choosing screen
 import 'package:flutter_application_1/screens/dashboard/dashboard_screen.dart';
 import 'package:flutter_application_1/services/auth_service.dart';
 import 'package:flutter_application_1/services/token_storage.dart';
+import 'package:flutter_application_1/widgets/dashboard/cecilgo_floating_bottom_bar.dart';
 
 void main() {
   group('AuthService HTTP integration', () {
@@ -409,6 +410,50 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Get Started'), findsOneWidget);
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'CecilGoFloatingBottomBar remains visible across all 6 screens for both Manager and Admin roles',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        for (final role in ['manager', 'admin']) {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: DashboardScreen(
+                user: CecilGoUser(
+                  id: 'u-$role',
+                  userId: role == 'admin' ? 'ADM-01' : 'MGR-40',
+                  fullName: role == 'admin' ? 'Factory Admin' : 'Shift Manager',
+                  mobile: '+94 771234567',
+                  role: role,
+                  isActive: true,
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          for (final tab in CecilGoNavTab.values) {
+            await tester.tap(find.byTooltip(tab.tooltip));
+            await tester.pumpAndSettle();
+
+            expect(
+              find.byType(CecilGoFloatingBottomBar),
+              findsOneWidget,
+              reason: 'Bottom bar missing for $role on ${tab.label}',
+            );
+            expect(
+              find.text(tab.label),
+              findsOneWidget,
+              reason: 'Active liquid pill label missing for $role on ${tab.label}',
+            );
+          }
+          expect(tester.takeException(), isNull);
+        }
       },
     );
   });
