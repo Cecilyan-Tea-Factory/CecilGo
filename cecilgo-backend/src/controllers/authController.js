@@ -3,6 +3,7 @@ const env = require('../config/env');
 const User = require('../models/User');
 const OtpVerification = require('../models/OtpVerification');
 const PreApprovedUserId = require('../models/PreApprovedUserId');
+const smsService = require('../services/smsService');
 const { AppError } = require('../middleware/errorMiddleware');
 const {
   ALLOWED_ROLES,
@@ -369,23 +370,33 @@ async function sendForgotPasswordOtp(req, res) {
       resetTokenHash: null,
       resetTokenExpiresAt: null,
     },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   );
 
-  // TODO: Plug in Sri Lanka SMS gateway (e.g. Notify.lk / Text.lk / Twilio) here.
-  console.log(
-    `[OTP] Password reset code for ${normalizedMobile}: ${otpCode} (expires in ${env.otpExpiresMinutes}m)`
-  );
+  let smsResult;
+  try {
+    smsResult = await smsService.sendOtpSms(normalizedMobile, otpCode);
+  } catch (smsError) {
+    console.error('[SMS ERROR]', smsError.message);
+    throw new AppError(
+      'Unable to deliver SMS verification code right now. Please try again shortly.',
+      502,
+      'SMS_DELIVERY_FAILED'
+    );
+  }
 
   const response = {
     success: true,
-    message: `4-digit verification code sent to ${normalizedMobile}.`,
+    message: smsResult.delivered
+      ? `4-digit verification code sent via SMS to ${normalizedMobile}.`
+      : `4-digit verification code generated for ${normalizedMobile} (dev preview mode).`,
     mobile: normalizedMobile,
+    smsProvider: smsResult.provider,
     resendCooldownSeconds: env.otpResendCooldownSeconds,
     expiresInSeconds: env.otpExpiresMinutes * 60,
   };
 
-  if (env.isDev) {
+  if (env.isDev && !smsResult.delivered) {
     response.devOtp = otpCode;
   }
 

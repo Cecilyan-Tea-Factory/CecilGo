@@ -29,6 +29,16 @@ const env = {
   requirePreapprovedUserId:
     String(process.env.REQUIRE_PREAPPROVED_USER_ID || 'false').toLowerCase() ===
     'true',
+  // SMS Gateway Configuration ('console' | 'notify_lk' | 'text_lk' | 'twilio')
+  smsProvider: process.env.SMS_PROVIDER || 'console',
+  notifyLkUserId: process.env.NOTIFY_LK_USER_ID || '',
+  notifyLkApiKey: process.env.NOTIFY_LK_API_KEY || '',
+  notifyLkSenderId: process.env.NOTIFY_LK_SENDER_ID || 'NotifyDEMO',
+  textLkApiToken: process.env.TEXT_LK_API_TOKEN || '',
+  textLkSenderId: process.env.TEXT_LK_SENDER_ID || 'TextLKDemo',
+  twilioAccountSid: process.env.TWILIO_ACCOUNT_SID || '',
+  twilioAuthToken: process.env.TWILIO_AUTH_TOKEN || '',
+  twilioFromNumber: process.env.TWILIO_FROM_NUMBER || '',
 };
 
 if (!env.isDev) {

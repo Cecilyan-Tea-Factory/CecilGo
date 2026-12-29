@@ -96,6 +96,8 @@ class VerificationStepContent extends StatefulWidget {
     required this.onVerifyOtp,
     this.onResendOtp,
     this.onContactSupport,
+    this.devOtp,
+    this.externalErrorText,
   });
 
   final String phoneNumber;
@@ -103,6 +105,13 @@ class VerificationStepContent extends StatefulWidget {
   final ValueChanged<String> onVerifyOtp;
   final VoidCallback? onResendOtp;
   final VoidCallback? onContactSupport;
+
+  /// Optional 4-digit OTP returned by the backend in local dev mode
+  /// (`SMS_PROVIDER=console`) so it renders visibly inside the sheet.
+  final String? devOtp;
+
+  /// Optional inline status/error message (e.g., resend cooldown error).
+  final String? externalErrorText;
 
   @override
   State<VerificationStepContent> createState() =>
@@ -371,7 +380,81 @@ class _VerificationStepContentState extends State<VerificationStepContent> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
+
+              if (widget.devOtp != null && widget.devOtp!.isNotEmpty) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE5F6EA),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFB5E3C2)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.sms_outlined,
+                        size: 16,
+                        color: Color(0xFF0F4A27),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Dev SMS Code: ${widget.devOtp}',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFF0F4A27),
+                          ),
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          _handleOtpChanged(0, widget.devOtp!);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF05331B),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            'Auto-fill',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+
+              if (widget.externalErrorText != null &&
+                  widget.externalErrorText!.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Text(
+                    widget.externalErrorText!,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFFD92626),
+                    ),
+                  ),
+                ),
+              ],
 
               // 4 OTP digit boxes (isolated per-box rebuilds on focus/input)
               Row(
