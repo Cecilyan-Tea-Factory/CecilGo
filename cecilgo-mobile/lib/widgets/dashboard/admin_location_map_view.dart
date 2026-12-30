@@ -88,7 +88,8 @@ class AdminLocationMapView extends StatefulWidget {
   State<AdminLocationMapView> createState() => _AdminLocationMapViewState();
 }
 
-class _AdminLocationMapViewState extends State<AdminLocationMapView> {
+class _AdminLocationMapViewState extends State<AdminLocationMapView>
+    with SingleTickerProviderStateMixin {
   static const List<AdminMapVehiclePin> _allPins = [
     AdminMapVehiclePin(
       code: 'VC-401',
@@ -177,15 +178,72 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView> {
   ];
 
   final TextEditingController _searchController = TextEditingController();
+  late final AnimationController _movementController;
   AdminMapSector _selectedSector = AdminMapSector.all;
   String? _selectedCode;
   String _searchQuery = '';
   bool _satelliteLayer = false;
 
+  static const Map<String, List<Offset>> _movingRoutes = {
+    'VC-401': [
+      Offset(0.46, 0.50),
+      Offset(0.56, 0.55),
+      Offset(0.64, 0.49),
+      Offset(0.58, 0.44),
+      Offset(0.46, 0.50),
+    ],
+    'VC-201': [
+      Offset(0.20, 0.50),
+      Offset(0.30, 0.54),
+      Offset(0.38, 0.59),
+      Offset(0.28, 0.62),
+      Offset(0.20, 0.50),
+    ],
+    'VC-303': [
+      Offset(0.68, 0.72),
+      Offset(0.77, 0.73),
+      Offset(0.82, 0.65),
+      Offset(0.74, 0.64),
+      Offset(0.68, 0.72),
+    ],
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _movementController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 16),
+    )..repeat();
+  }
+
   @override
   void dispose() {
+    _movementController.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  Offset _liveCoordinatesFor(AdminMapVehiclePin pin, double progress) {
+    if (pin.fleetStatus != FleetVehicleStatus.moving) {
+      return Offset(pin.mapX, pin.mapY);
+    }
+
+    final waypoints = _movingRoutes[pin.code];
+    if (waypoints == null || waypoints.length < 2) {
+      final angle = progress * 2 * math.pi;
+      return Offset(
+        (pin.mapX + 0.04 * math.cos(angle)).clamp(0.14, 0.86),
+        (pin.mapY + 0.03 * math.sin(angle)).clamp(0.22, 0.78),
+      );
+    }
+
+    final segments = waypoints.length - 1;
+    final scaled = (progress * segments) % segments;
+    final index = scaled.floor();
+    final localT = scaled - index;
+    return Offset.lerp(waypoints[index], waypoints[index + 1], localT) ??
+        Offset(pin.mapX, pin.mapY);
   }
 
   List<AdminMapVehiclePin> get _visiblePins {
@@ -436,14 +494,34 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView> {
                                   ),
                                 ),
 
-                                // Interactive Vehicle Markers
-                                for (final pin in pins)
-                                  _buildVehicleMarker(
-                                    pin: pin,
-                                    isSelected: pin.code == activePin?.code,
-                                    mapWidth: mapConstraints.maxWidth,
-                                    mapHeight: mapConstraints.maxHeight,
+                                // Interactive Vehicle Markers (active vehicles animate smoothly along routes)
+                                Positioned.fill(
+                                  child: AnimatedBuilder(
+                                    animation: _movementController,
+                                    builder: (context, _) {
+                                      final t = _movementController.value;
+                                      return Stack(
+                                        children: [
+                                          for (final pin in pins)
+                                            _buildVehicleMarker(
+                                              pin: pin,
+                                              liveOffset: _liveCoordinatesFor(
+                                                pin,
+                                                t,
+                                              ),
+                                              pulseValue: t,
+                                              isSelected:
+                                                  pin.code == activePin?.code,
+                                              mapWidth:
+                                                  mapConstraints.maxWidth,
+                                              mapHeight:
+                                                  mapConstraints.maxHeight,
+                                            ),
+                                        ],
+                                      );
+                                    },
                                   ),
+                                ),
 
                                 // Top Filter Pills Row (All Active, Highland Sector, Factory Yard)
                                 Positioned(
@@ -1089,15 +1167,19 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView> {
 
   Widget _buildVehicleMarker({
     required AdminMapVehiclePin pin,
+    required Offset liveOffset,
+    required double pulseValue,
     required bool isSelected,
     required double mapWidth,
     required double mapHeight,
   }) {
+    final isMoving = pin.fleetStatus == FleetVehicleStatus.moving;
+    final pulseWave = (math.sin(pulseValue * 8 * math.pi) + 1) / 2;
     final badgeWidth = isSelected ? 144.0 : 72.0;
-    final left = (mapWidth * pin.mapX - (badgeWidth / 2))
+    final left = (mapWidth * liveOffset.dx - (badgeWidth / 2))
         .clamp(6.0, math.max(6.0, mapWidth - badgeWidth - 6.0))
         .toDouble();
-    final top = (mapHeight * pin.mapY - (isSelected ? 42.0 : 34.0))
+    final top = (mapHeight * liveOffset.dy - (isSelected ? 42.0 : 34.0))
         .clamp(82.0, math.max(82.0, mapHeight - 86.0))
         .toDouble();
 
@@ -1176,10 +1258,21 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView> {
             ),
             const SizedBox(height: 4),
 
-            // Circular marker with glowing halo when selected
+            // Circular marker with pulsing live ring for moving vehicles
             Stack(
               alignment: Alignment.center,
               children: [
+                if (isMoving)
+                  Container(
+                    width: 40 + (pulseWave * 16),
+                    height: 40 + (pulseWave * 16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1F9D55).withValues(
+                        alpha: 0.28 * (1.0 - pulseWave * 0.65),
+                      ),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
                 if (isSelected)
                   Container(
                     width: 54,
