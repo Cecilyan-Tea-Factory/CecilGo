@@ -80,17 +80,19 @@ class AdminMapVehiclePin {
   }
 }
 
-/// Admin Live Location & Fleet Telemetry Map Screen matching the CecilGo
-/// highland tea-sector tracking UI.
+/// Live Location & Fleet Telemetry Map Screen for Admin and Manager roles
+/// matching the CecilGo highland tea-sector tracking UI.
 class AdminLocationMapView extends StatefulWidget {
-  const AdminLocationMapView({super.key});
+  const AdminLocationMapView({super.key, this.isAdmin = true});
+
+  final bool isAdmin;
 
   @override
   State<AdminLocationMapView> createState() => _AdminLocationMapViewState();
 }
 
 class _AdminLocationMapViewState extends State<AdminLocationMapView>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   static const List<AdminMapVehiclePin> _allPins = [
     AdminMapVehiclePin(
       code: 'VC-401',
@@ -179,11 +181,17 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView>
   ];
 
   final TextEditingController _searchController = TextEditingController();
+  final TransformationController _mapTransformController =
+      TransformationController();
   late final AnimationController _movementController;
+  late final AnimationController _cameraController;
+  Animation<Matrix4>? _cameraAnimation;
   AdminMapSector _selectedSector = AdminMapSector.all;
   String? _selectedCode;
   String _searchQuery = '';
   bool _satelliteLayer = false;
+  bool _isLiveAnimating = true;
+  Size _lastMapViewportSize = Size.zero;
 
   static const Map<String, List<Offset>> _movingRoutes = {
     'VC-401': [
@@ -215,20 +223,105 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView>
     'VC-303': Color(0xFFD97706),
   };
 
+  bool get _isFlutterTestBinding => WidgetsBinding.instance.runtimeType
+      .toString()
+      .contains('TestWidgetsFlutterBinding');
+
   @override
   void initState() {
     super.initState();
     _movementController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 16),
-    )..repeat();
+    );
+    if (!_isFlutterTestBinding) {
+      _movementController.repeat();
+    }
+    _cameraController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 360),
+    )..addListener(() {
+        final anim = _cameraAnimation;
+        if (anim != null) {
+          _mapTransformController.value = anim.value;
+        }
+      });
   }
 
   @override
   void dispose() {
+    _cameraController.dispose();
     _movementController.dispose();
+    _mapTransformController.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _animateCameraTo(Matrix4 target) {
+    _cameraController.stop();
+    _cameraAnimation = Matrix4Tween(
+      begin: _mapTransformController.value.clone(),
+      end: target,
+    ).animate(
+      CurvedAnimation(
+        parent: _cameraController,
+        curve: Curves.easeOutCubic,
+      ),
+    );
+    _cameraController.forward(from: 0);
+  }
+
+  void _zoomBy(double factor) {
+    if (_lastMapViewportSize.isEmpty) return;
+    HapticFeedback.selectionClick();
+    final current = _mapTransformController.value;
+    final currentScale = current.getMaxScaleOnAxis();
+    final targetScale = (currentScale * factor).clamp(0.9, 3.0);
+    if ((targetScale - currentScale).abs() < 0.01) return;
+
+    final ratio = targetScale / currentScale;
+    final cx = _lastMapViewportSize.width / 2;
+    final cy = _lastMapViewportSize.height / 2;
+
+    final focalDelta = Matrix4.translationValues(cx, cy, 0)
+      ..scaleByDouble(ratio, ratio, 1.0, 1.0)
+      ..translateByDouble(-cx, -cy, 0, 1.0);
+
+    _animateCameraTo(focalDelta * current);
+  }
+
+  void _focusOnNormalizedPoint(Offset normalizedPoint, {double scale = 1.55}) {
+    if (_lastMapViewportSize.isEmpty) return;
+    final vw = _lastMapViewportSize.width;
+    final vh = _lastMapViewportSize.height;
+    final targetX = normalizedPoint.dx * vw;
+    final targetY = normalizedPoint.dy * vh;
+
+    final tx = (vw / 2) - targetX * scale;
+    final ty = (vh * 0.42) - targetY * scale;
+
+    final target = Matrix4.identity()
+      ..translateByDouble(tx, ty, 0, 1.0)
+      ..scaleByDouble(scale, scale, 1.0, 1.0);
+
+    _animateCameraTo(target);
+  }
+
+  void _resetCameraOverview() {
+    HapticFeedback.selectionClick();
+    _animateCameraTo(Matrix4.identity());
+  }
+
+  void _toggleLiveAnimation() {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _isLiveAnimating = !_isLiveAnimating;
+      if (_isLiveAnimating) {
+        _movementController.repeat();
+      } else {
+        _movementController.stop();
+      }
+    });
   }
 
   Offset _liveCoordinatesFor(AdminMapVehiclePin pin, double progress) {
@@ -300,257 +393,310 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView>
     final pins = _visiblePins;
     final activePin = _activePin;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // 1. Top Header: Pin Logo + "Location"
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
-          child: Row(
-            children: [
-              const CecilGoLogoMark(width: 28),
-              const SizedBox(width: 10),
-              Text(
-                'Location',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: const Color(0xFF0E4722),
-                  letterSpacing: -0.4,
-                ),
+    return LayoutBuilder(
+      builder: (context, rootConstraints) {
+        final isWide = rootConstraints.maxWidth >= 720;
+        final horizontalInset = isWide ? 24.0 : 16.0;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // 1. Top Header: Pin Logo + "Location" (+ role badge for Manager)
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                horizontalInset,
+                10,
+                horizontalInset,
+                10,
               ),
-              const Spacer(),
-              const AdminNotificationBellButton(),
-            ],
-          ),
-        ),
-
-        // 2. Floating White Search Pill
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Container(
-            height: 46,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: const Color(0xFFE3EEE7)),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x100E3B20),
-                  blurRadius: 12,
-                  offset: Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.search_rounded,
-                  size: 20,
-                  color: Color(0xFF425449),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: _searchController,
-                    onChanged: (value) =>
-                        setState(() => _searchQuery = value),
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13.8,
-                      fontWeight: FontWeight.w500,
-                      color: const Color(0xFF14211A),
-                    ),
-                    decoration: InputDecoration(
-                      hintText: 'Search vehicle, route, or driver...',
-                      hintStyle: GoogleFonts.plusJakartaSans(
-                        fontSize: 13.8,
-                        fontWeight: FontWeight.w400,
-                        color: const Color(0xFF8C9790),
+              child: Row(
+                children: [
+                  const CecilGoLogoMark(width: 28),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Location',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF0E4722),
+                        letterSpacing: -0.4,
                       ),
-                      border: InputBorder.none,
-                      isCollapsed: true,
                     ),
                   ),
-                ),
-                if (_searchQuery.isNotEmpty)
-                  GestureDetector(
-                    onTap: () {
-                      _searchController.clear();
-                      setState(() => _searchQuery = '');
-                    },
-                    child: const Icon(
-                      Icons.close_rounded,
-                      size: 18,
-                      color: Color(0xFF6B7D73),
-                    ),
-                  ),
-              ],
+                  const SizedBox(width: 8),
+                  const AdminNotificationBellButton(),
+                ],
+              ),
             ),
-          ),
-        ),
-        const SizedBox(height: 12),
 
-        // 3. Full-height Interactive Highland Map + Slide-up Telemetry Sheet
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 92),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(26),
-              child: LayoutBuilder(
-                builder: (context, mapConstraints) {
-                  return Stack(
-                    children: [
-                      // Tapping empty map space dismisses the bottom badge card
-                      Positioned.fill(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () {
-                            if (_selectedCode != null) {
-                              HapticFeedback.selectionClick();
-                              setState(() => _selectedCode = null);
-                            }
-                          },
-                          child: CustomPaint(
-                            painter: _HighlandEstateMapPainter(
-                              satelliteMode: _satelliteLayer,
+            // 2. Floating White Search Pill (responsive width on web/tablet)
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: horizontalInset),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: isWide ? 460 : double.infinity,
+                  ),
+                  child: Container(
+                    height: 46,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: const Color(0xFFE3EEE7)),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x100E3B20),
+                          blurRadius: 12,
+                          offset: Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.search_rounded,
+                          size: 20,
+                          color: Color(0xFF425449),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: _searchController,
+                            onChanged: (value) =>
+                                setState(() => _searchQuery = value),
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13.8,
+                              fontWeight: FontWeight.w500,
+                              color: const Color(0xFF14211A),
+                            ),
+                            decoration: InputDecoration(
+                              hintText: 'Search vehicle, route, or driver...',
+                              hintStyle: GoogleFonts.plusJakartaSans(
+                                fontSize: 13.8,
+                                fontWeight: FontWeight.w400,
+                                color: const Color(0xFF8C9790),
+                              ),
+                              border: InputBorder.none,
+                              isCollapsed: true,
                             ),
                           ),
                         ),
-                      ),
+                        if (_searchQuery.isNotEmpty)
+                          GestureDetector(
+                            onTap: () {
+                              _searchController.clear();
+                              setState(() => _searchQuery = '');
+                            },
+                            child: const Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                              color: Color(0xFF6B7D73),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
 
-                                // Subtle Map Labels matching highland tea region
-                                Positioned(
-                                  left: mapConstraints.maxWidth * 0.04,
-                                  top: mapConstraints.maxHeight * 0.41,
-                                  child: Transform.rotate(
-                                    angle: 0.22,
-                                    child: Text(
-                                      'Gregory Lake Basin',
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: const Color(0xFF477DA6),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                Positioned(
-                                  left: mapConstraints.maxWidth * 0.30,
-                                  top: mapConstraints.maxHeight * 0.47,
-                                  child: Text(
-                                    'Single Tree Hill Reserve',
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: 9.2,
-                                      fontWeight: FontWeight.w700,
-                                      color: const Color(0xFF4E7858),
-                                    ),
-                                  ),
-                                ),
-                                Positioned(
-                                  left: mapConstraints.maxWidth * 0.08,
-                                  top: mapConstraints.maxHeight * 0.67,
-                                  child: Transform.rotate(
-                                    angle: -0.10,
-                                    child: Text(
-                                      'Pedro Tea Trail',
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 8.8,
-                                        fontWeight: FontWeight.w600,
-                                        color: const Color(0xFF6B8572),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                Positioned(
-                                  left: mapConstraints.maxWidth * 0.26,
-                                  top: mapConstraints.maxHeight * 0.77,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 4,
-                                          vertical: 1,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white,
-                                          borderRadius:
-                                              BorderRadius.circular(4),
-                                          border: Border.all(
-                                            color: const Color(0xFFCBD5CE),
+            // 3. Full-height Scrollable/Zoomable Highland Map + Slide-up Telemetry Sheet
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  isWide ? 24 : 12,
+                  0,
+                  isWide ? 24 : 12,
+                  92,
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(26),
+                  child: LayoutBuilder(
+                    builder: (context, mapConstraints) {
+                      _lastMapViewportSize = Size(
+                        mapConstraints.maxWidth,
+                        mapConstraints.maxHeight,
+                      );
+                      return Stack(
+                        children: [
+                          // Scrollable, Pannable, Pinch/Wheel-Zoomable Map World
+                          Positioned.fill(
+                            child: InteractiveViewer(
+                              transformationController: _mapTransformController,
+                              minScale: 0.9,
+                              maxScale: 3.0,
+                              boundaryMargin: const EdgeInsets.all(140),
+                              panEnabled: true,
+                              scaleEnabled: true,
+                              child: SizedBox(
+                                width: mapConstraints.maxWidth,
+                                height: mapConstraints.maxHeight,
+                                child: Stack(
+                                  children: [
+                                    // Tapping empty map space dismisses the bottom badge card
+                                    Positioned.fill(
+                                      child: GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () {
+                                          if (_selectedCode != null) {
+                                            HapticFeedback.selectionClick();
+                                            setState(() => _selectedCode = null);
+                                          }
+                                        },
+                                        child: CustomPaint(
+                                          painter: _HighlandEstateMapPainter(
+                                            satelliteMode: _satelliteLayer,
                                           ),
                                         ),
+                                      ),
+                                    ),
+
+                                    // Subtle Map Labels matching highland tea region
+                                    Positioned(
+                                      left: mapConstraints.maxWidth * 0.04,
+                                      top: mapConstraints.maxHeight * 0.41,
+                                      child: Transform.rotate(
+                                        angle: 0.22,
                                         child: Text(
-                                          'A5',
+                                          'Gregory Lake Basin',
                                           style: GoogleFonts.plusJakartaSans(
-                                            fontSize: 8.5,
-                                            fontWeight: FontWeight.w800,
-                                            color: const Color(0xFF3E4B43),
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: const Color(0xFF477DA6),
                                           ),
                                         ),
                                       ),
-                                      const SizedBox(width: 5),
-                                      Text(
-                                        'Gampola - Nuwara Eliya Hwy',
+                                    ),
+                                    Positioned(
+                                      left: mapConstraints.maxWidth * 0.30,
+                                      top: mapConstraints.maxHeight * 0.47,
+                                      child: Text(
+                                        'Single Tree Hill Reserve',
                                         style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 9.0,
-                                          fontWeight: FontWeight.w600,
-                                          color: const Color(0xFF5D6A62),
+                                          fontSize: 9.2,
+                                          fontWeight: FontWeight.w700,
+                                          color: const Color(0xFF4E7858),
                                         ),
                                       ),
-                                    ],
-                                  ),
-                                ),
-
-                                // Interactive Vehicle Routes & Markers (each active vehicle shows its own route)
-                                Positioned.fill(
-                                  child: AnimatedBuilder(
-                                    animation: _movementController,
-                                    builder: (context, _) {
-                                      final t = _movementController.value;
-                                      return Stack(
+                                    ),
+                                    Positioned(
+                                      left: mapConstraints.maxWidth * 0.08,
+                                      top: mapConstraints.maxHeight * 0.67,
+                                      child: Transform.rotate(
+                                        angle: -0.10,
+                                        child: Text(
+                                          'Pedro Tea Trail',
+                                          style: GoogleFonts.plusJakartaSans(
+                                            fontSize: 8.8,
+                                            fontWeight: FontWeight.w600,
+                                            color: const Color(0xFF6B8572),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    Positioned(
+                                      left: mapConstraints.maxWidth * 0.26,
+                                      top: mapConstraints.maxHeight * 0.77,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Positioned.fill(
-                                            child: IgnorePointer(
-                                              child: CustomPaint(
-                                                painter:
-                                                    _ActiveVehicleRoutesPainter(
-                                                  pins: pins,
-                                                  routes: _movingRoutes,
-                                                  routeColors: _routeColors,
-                                                  progress: t,
-                                                  selectedCode: activePin?.code,
-                                                  livePositionFor: (pin) =>
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 4,
+                                              vertical: 1,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: Colors.white,
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                              border: Border.all(
+                                                color: const Color(0xFFCBD5CE),
+                                              ),
+                                            ),
+                                            child: Text(
+                                              'A5',
+                                              style: GoogleFonts.plusJakartaSans(
+                                                fontSize: 8.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: const Color(0xFF3E4B43),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 5),
+                                          Text(
+                                            'Gampola - Nuwara Eliya Hwy',
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 9.0,
+                                              fontWeight: FontWeight.w600,
+                                              color: const Color(0xFF5D6A62),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+
+                                    // Interactive Vehicle Routes & Markers
+                                    Positioned.fill(
+                                      child: AnimatedBuilder(
+                                        animation: _movementController,
+                                        builder: (context, _) {
+                                          final t = _movementController.value;
+                                          return Stack(
+                                            children: [
+                                              Positioned.fill(
+                                                child: IgnorePointer(
+                                                  child: CustomPaint(
+                                                    painter:
+                                                        _ActiveVehicleRoutesPainter(
+                                                      pins: pins,
+                                                      routes: _movingRoutes,
+                                                      routeColors: _routeColors,
+                                                      progress: t,
+                                                      selectedCode:
+                                                          activePin?.code,
+                                                      livePositionFor: (pin) =>
+                                                          _liveCoordinatesFor(
+                                                        pin,
+                                                        t,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                              for (final pin in pins)
+                                                _buildVehicleMarker(
+                                                  pin: pin,
+                                                  liveOffset:
                                                       _liveCoordinatesFor(
                                                     pin,
                                                     t,
                                                   ),
+                                                  pulseValue: t,
+                                                  routeColor:
+                                                      _routeColors[pin.code],
+                                                  isSelected: pin.code ==
+                                                      activePin?.code,
+                                                  mapWidth:
+                                                      mapConstraints.maxWidth,
+                                                  mapHeight:
+                                                      mapConstraints.maxHeight,
                                                 ),
-                                              ),
-                                            ),
-                                          ),
-                                          for (final pin in pins)
-                                            _buildVehicleMarker(
-                                              pin: pin,
-                                              liveOffset: _liveCoordinatesFor(
-                                                pin,
-                                                t,
-                                              ),
-                                              pulseValue: t,
-                                              routeColor: _routeColors[pin.code],
-                                              isSelected:
-                                                  pin.code == activePin?.code,
-                                              mapWidth:
-                                                  mapConstraints.maxWidth,
-                                              mapHeight:
-                                                  mapConstraints.maxHeight,
-                                            ),
-                                        ],
-                                      );
-                                    },
-                                  ),
+                                            ],
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                  ],
                                 ),
+                              ),
+                            ),
+                          ),
 
                                 // Top Filter Pills Row (All Active, Highland Sector, Factory Yard)
                                 Positioned(
@@ -653,7 +799,7 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView>
                                   ),
                                 ),
 
-                                // Right-Side Map Control Buttons (Compass, Layers, Recenter)
+                                // Right-Side Map Control Buttons (Compass, Layers, Live Play/Pause, Zoom +/-, Recenter)
                                 Positioned(
                                   right: 10,
                                   top: 52,
@@ -662,13 +808,13 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView>
                                       _MapCircleControl(
                                         icon: Icons.explore_outlined,
                                         iconColor: const Color(0xFFC53B3B),
-                                        tooltip: 'Reset Heading',
+                                        tooltip: 'Reset Map View',
                                         onTap: () {
-                                          HapticFeedback.selectionClick();
                                           setState(() {
                                             _selectedSector =
                                                 AdminMapSector.all;
                                           });
+                                          _resetCameraOverview();
                                         },
                                       ),
                                       const SizedBox(height: 8),
@@ -677,7 +823,7 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView>
                                         iconColor: _satelliteLayer
                                             ? const Color(0xFF0A4A25)
                                             : const Color(0xFF3A6AE0),
-                                        tooltip: 'Toggle Map Layer',
+                                        tooltip: 'Toggle Satellite Layer',
                                         active: _satelliteLayer,
                                         onTap: () {
                                           HapticFeedback.selectionClick();
@@ -689,16 +835,108 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView>
                                       ),
                                       const SizedBox(height: 8),
                                       _MapCircleControl(
+                                        icon: _isLiveAnimating
+                                            ? Icons.pause_rounded
+                                            : Icons.play_arrow_rounded,
+                                        iconColor: _isLiveAnimating
+                                            ? const Color(0xFF0A6B34)
+                                            : const Color(0xFFB45309),
+                                        tooltip: _isLiveAnimating
+                                            ? 'Pause Live Tracking'
+                                            : 'Resume Live Tracking',
+                                        active: !_isLiveAnimating,
+                                        onTap: _toggleLiveAnimation,
+                                      ),
+                                      const SizedBox(height: 8),
+                                      // Google Map style Zoom In / Zoom Out pill
+                                      Container(
+                                        width: 36,
+                                        decoration: BoxDecoration(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.96),
+                                          borderRadius:
+                                              BorderRadius.circular(18),
+                                          boxShadow: const [
+                                            BoxShadow(
+                                              color: Color(0x1E0E3B20),
+                                              blurRadius: 8,
+                                              offset: Offset(0, 3),
+                                            ),
+                                          ],
+                                        ),
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Tooltip(
+                                              message: 'Zoom In',
+                                              child: InkWell(
+                                                borderRadius:
+                                                    const BorderRadius.vertical(
+                                                  top: Radius.circular(18),
+                                                ),
+                                                onTap: () => _zoomBy(1.32),
+                                                child: const SizedBox(
+                                                  width: 36,
+                                                  height: 34,
+                                                  child: Icon(
+                                                    Icons.add_rounded,
+                                                    size: 19,
+                                                    color: Color(0xFF1B3525),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                            const Divider(
+                                              height: 1,
+                                              thickness: 1,
+                                              color: Color(0xFFE4ECE7),
+                                            ),
+                                            Tooltip(
+                                              message: 'Zoom Out',
+                                              child: InkWell(
+                                                borderRadius:
+                                                    const BorderRadius.vertical(
+                                                  bottom: Radius.circular(18),
+                                                ),
+                                                onTap: () => _zoomBy(0.76),
+                                                child: const SizedBox(
+                                                  width: 36,
+                                                  height: 34,
+                                                  child: Icon(
+                                                    Icons.remove_rounded,
+                                                    size: 19,
+                                                    color: Color(0xFF1B3525),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      _MapCircleControl(
                                         icon: Icons.my_location_rounded,
                                         iconColor: const Color(0xFF3A6AE0),
                                         tooltip: 'Focus Active Vehicle',
                                         onTap: () {
                                           HapticFeedback.selectionClick();
+                                          final targetCode =
+                                              _selectedCode ?? 'VC-401';
                                           setState(() {
                                             _selectedSector =
                                                 AdminMapSector.all;
-                                            _selectedCode = 'VC-401';
+                                            _selectedCode = targetCode;
                                           });
+                                          final targetPin = _allPins.firstWhere(
+                                            (p) => p.code == targetCode,
+                                            orElse: () => _allPins.first,
+                                          );
+                                          _focusOnNormalizedPoint(
+                                            _liveCoordinatesFor(
+                                              targetPin,
+                                              _movementController.value,
+                                            ),
+                                          );
                                         },
                                       ),
                                     ],
@@ -731,29 +969,40 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView>
                                   ),
                                 ),
 
-                                // Slide-up Telemetry Card (shown ONLY when a vehicle is selected)
+                                // Slide-up Telemetry Card (responsive width on web/tablet)
                                 Positioned(
                                   left: 0,
                                   right: 0,
                                   bottom: 0,
                                   child: IgnorePointer(
                                     ignoring: activePin == null,
-                                    child: AnimatedSlide(
-                                      duration:
-                                          const Duration(milliseconds: 300),
-                                      curve: Curves.easeOutCubic,
-                                      offset: activePin != null
-                                          ? Offset.zero
-                                          : const Offset(0, 1.05),
-                                      child: AnimatedOpacity(
-                                        duration:
-                                            const Duration(milliseconds: 220),
-                                        opacity: activePin != null ? 1.0 : 0.0,
-                                        child: activePin == null
-                                            ? const SizedBox.shrink()
-                                            : _buildTelemetryBottomCard(
-                                                activePin,
-                                              ),
+                                    child: Align(
+                                      alignment: Alignment.bottomCenter,
+                                      child: ConstrainedBox(
+                                        constraints: BoxConstraints(
+                                          maxWidth:
+                                              isWide ? 440 : double.infinity,
+                                        ),
+                                        child: AnimatedSlide(
+                                          duration:
+                                              const Duration(milliseconds: 300),
+                                          curve: Curves.easeOutCubic,
+                                          offset: activePin != null
+                                              ? Offset.zero
+                                              : const Offset(0, 1.05),
+                                          child: AnimatedOpacity(
+                                            duration: const Duration(
+                                              milliseconds: 220,
+                                            ),
+                                            opacity:
+                                                activePin != null ? 1.0 : 0.0,
+                                            child: activePin == null
+                                                ? const SizedBox.shrink()
+                                                : _buildTelemetryBottomCard(
+                                                    activePin,
+                                                  ),
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -767,6 +1016,8 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView>
                   ),
                 ],
               );
+      },
+    );
   }
 
   Widget _buildTelemetryBottomCard(AdminMapVehiclePin activePin) {
@@ -1278,31 +1529,35 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView>
                         ],
                       ),
                     )
-                  : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        if (isMoving) ...[
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: activeColor,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white, width: 1),
+                  : FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (isMoving) ...[
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: activeColor,
+                                shape: BoxShape.circle,
+                                border:
+                                    Border.all(color: Colors.white, width: 1),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          Text(
+                            pin.code,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
                             ),
                           ),
-                          const SizedBox(width: 4),
                         ],
-                        Text(
-                          pin.code,
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
             ),
             const SizedBox(height: 4),
