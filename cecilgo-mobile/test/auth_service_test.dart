@@ -560,7 +560,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Management'), findsOneWidget);
+        expect(find.text('Management'), findsNWidgets(2));
         expect(find.text('WP-2081'), findsOneWidget);
         expect(find.text('Cargo Truck'), findsOneWidget);
         expect(find.text('Log Fuel Fill'), findsOneWidget);
