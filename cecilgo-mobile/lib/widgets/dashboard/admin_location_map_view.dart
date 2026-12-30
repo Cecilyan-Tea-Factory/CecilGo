@@ -208,6 +208,12 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView>
     ],
   };
 
+  static const Map<String, Color> _routeColors = {
+    'VC-401': Color(0xFF0A7E3E),
+    'VC-201': Color(0xFF1E78D6),
+    'VC-303': Color(0xFFD97706),
+  };
+
   @override
   void initState() {
     super.initState();
@@ -494,7 +500,7 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView>
                                   ),
                                 ),
 
-                                // Interactive Vehicle Markers (active vehicles animate smoothly along routes)
+                                // Interactive Vehicle Routes & Markers (each active vehicle shows its own route)
                                 Positioned.fill(
                                   child: AnimatedBuilder(
                                     animation: _movementController,
@@ -502,6 +508,25 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView>
                                       final t = _movementController.value;
                                       return Stack(
                                         children: [
+                                          Positioned.fill(
+                                            child: IgnorePointer(
+                                              child: CustomPaint(
+                                                painter:
+                                                    _ActiveVehicleRoutesPainter(
+                                                  pins: pins,
+                                                  routes: _movingRoutes,
+                                                  routeColors: _routeColors,
+                                                  progress: t,
+                                                  selectedCode: activePin?.code,
+                                                  livePositionFor: (pin) =>
+                                                      _liveCoordinatesFor(
+                                                    pin,
+                                                    t,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
                                           for (final pin in pins)
                                             _buildVehicleMarker(
                                               pin: pin,
@@ -510,6 +535,7 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView>
                                                 t,
                                               ),
                                               pulseValue: t,
+                                              routeColor: _routeColors[pin.code],
                                               isSelected:
                                                   pin.code == activePin?.code,
                                               mapWidth:
@@ -1169,11 +1195,13 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView>
     required AdminMapVehiclePin pin,
     required Offset liveOffset,
     required double pulseValue,
+    required Color? routeColor,
     required bool isSelected,
     required double mapWidth,
     required double mapHeight,
   }) {
     final isMoving = pin.fleetStatus == FleetVehicleStatus.moving;
+    final activeColor = routeColor ?? const Color(0xFF1F9D55);
     final pulseWave = (math.sin(pulseValue * 8 * math.pi) + 1) / 2;
     final badgeWidth = isSelected ? 144.0 : 72.0;
     final left = (mapWidth * liveOffset.dx - (badgeWidth / 2))
@@ -1247,13 +1275,31 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView>
                         ],
                       ),
                     )
-                  : Text(
-                      pin.code,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (isMoving) ...[
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: activeColor,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 1),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                        ],
+                        Text(
+                          pin.code,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
                     ),
             ),
             const SizedBox(height: 4),
@@ -1267,8 +1313,8 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView>
                     width: 40 + (pulseWave * 16),
                     height: 40 + (pulseWave * 16),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1F9D55).withValues(
-                        alpha: 0.28 * (1.0 - pulseWave * 0.65),
+                      color: activeColor.withValues(
+                        alpha: 0.30 * (1.0 - pulseWave * 0.65),
                       ),
                       shape: BoxShape.circle,
                     ),
@@ -1587,5 +1633,150 @@ class _HighlandEstateMapPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _HighlandEstateMapPainter oldDelegate) {
     return oldDelegate.satelliteMode != satelliteMode;
+  }
+}
+
+/// Draws each active vehicle's distinct travelling route, directional arrow,
+/// and live active trail segment on the map.
+class _ActiveVehicleRoutesPainter extends CustomPainter {
+  const _ActiveVehicleRoutesPainter({
+    required this.pins,
+    required this.routes,
+    required this.routeColors,
+    required this.progress,
+    required this.selectedCode,
+    required this.livePositionFor,
+  });
+
+  final List<AdminMapVehiclePin> pins;
+  final Map<String, List<Offset>> routes;
+  final Map<String, Color> routeColors;
+  final double progress;
+  final String? selectedCode;
+  final Offset Function(AdminMapVehiclePin pin) livePositionFor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    for (final pin in pins) {
+      if (pin.fleetStatus != FleetVehicleStatus.moving) continue;
+      final waypoints = routes[pin.code];
+      if (waypoints == null || waypoints.length < 2) continue;
+
+      final color = routeColors[pin.code] ?? const Color(0xFF0A7E3E);
+      final isSelected = pin.code == selectedCode;
+      final hasSelection = selectedCode != null;
+      final baseAlpha = !hasSelection || isSelected ? 1.0 : 0.48;
+
+      final fullPath = Path()
+        ..moveTo(waypoints.first.dx * w, waypoints.first.dy * h);
+      for (var i = 1; i < waypoints.length; i++) {
+        fullPath.lineTo(waypoints[i].dx * w, waypoints[i].dy * h);
+      }
+
+      // Soft white route casing so each route stands out cleanly
+      canvas.drawPath(
+        fullPath,
+        Paint()
+          ..color = Colors.white.withValues(alpha: 0.72 * baseAlpha)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = isSelected ? 7.5 : 5.5
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+
+      // Dashed full-route path in the vehicle's own route color
+      final dashedPaint = Paint()
+        ..color = color.withValues(alpha: 0.50 * baseAlpha)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = isSelected ? 3.8 : 2.8
+        ..strokeCap = StrokeCap.round;
+
+      for (final metric in fullPath.computeMetrics()) {
+        var dist = 0.0;
+        while (dist < metric.length) {
+          final next = math.min(dist + 7.0, metric.length);
+          canvas.drawPath(metric.extractPath(dist, next), dashedPaint);
+          dist += 13.0;
+        }
+      }
+
+      // Waypoint stop markers along the route
+      final dotFill = Paint()
+        ..color = Colors.white.withValues(alpha: baseAlpha)
+        ..style = PaintingStyle.fill;
+      final dotStroke = Paint()
+        ..color = color.withValues(alpha: 0.85 * baseAlpha)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0;
+
+      for (var i = 0; i < waypoints.length - 1; i++) {
+        final pt = Offset(waypoints[i].dx * w, waypoints[i].dy * h);
+        canvas.drawCircle(pt, isSelected ? 4.2 : 3.2, dotFill);
+        canvas.drawCircle(pt, isSelected ? 4.2 : 3.2, dotStroke);
+      }
+
+      // Active solid trail from previous waypoint to current live position
+      final segments = waypoints.length - 1;
+      final scaled = (progress * segments) % segments;
+      final segIndex = scaled.floor();
+      final prevPt = Offset(
+        waypoints[segIndex].dx * w,
+        waypoints[segIndex].dy * h,
+      );
+      final liveNorm = livePositionFor(pin);
+      final livePt = Offset(liveNorm.dx * w, liveNorm.dy * h);
+
+      canvas.drawLine(
+        prevPt,
+        livePt,
+        Paint()
+          ..color = color.withValues(alpha: 0.95 * baseAlpha)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = isSelected ? 4.5 : 3.4
+          ..strokeCap = StrokeCap.round,
+      );
+
+      // Directional arrowhead ahead of the vehicle showing travel direction
+      final nextPt = Offset(
+        waypoints[segIndex + 1].dx * w,
+        waypoints[segIndex + 1].dy * h,
+      );
+      final dir = nextPt - prevPt;
+      if (dir.distance > 1.0) {
+        final angle = math.atan2(dir.dy, dir.dx);
+        final midPt = Offset.lerp(livePt, nextPt, 0.28) ?? livePt;
+        const arrowLen = 7.0;
+        const arrowSpread = 0.55;
+        final arrowPath = Path()
+          ..moveTo(midPt.dx, midPt.dy)
+          ..lineTo(
+            midPt.dx - arrowLen * math.cos(angle - arrowSpread),
+            midPt.dy - arrowLen * math.sin(angle - arrowSpread),
+          )
+          ..moveTo(midPt.dx, midPt.dy)
+          ..lineTo(
+            midPt.dx - arrowLen * math.cos(angle + arrowSpread),
+            midPt.dy - arrowLen * math.sin(angle + arrowSpread),
+          );
+        canvas.drawPath(
+          arrowPath,
+          Paint()
+            ..color = color.withValues(alpha: 0.95 * baseAlpha)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.4
+            ..strokeCap = StrokeCap.round,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ActiveVehicleRoutesPainter oldDelegate) {
+    return oldDelegate.progress != progress ||
+        oldDelegate.selectedCode != selectedCode ||
+        oldDelegate.pins != pins;
   }
 }
