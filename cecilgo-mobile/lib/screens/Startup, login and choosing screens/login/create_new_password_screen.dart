@@ -32,6 +32,8 @@ class _CreateNewPasswordScreenState extends State<CreateNewPasswordScreen> {
 
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmController = TextEditingController();
+  final FocusNode _passwordFocusNode = FocusNode();
+  final FocusNode _confirmFocusNode = FocusNode();
 
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
@@ -44,6 +46,8 @@ class _CreateNewPasswordScreenState extends State<CreateNewPasswordScreen> {
 
   @override
   void dispose() {
+    _passwordFocusNode.dispose();
+    _confirmFocusNode.dispose();
     _passwordController.dispose();
     _confirmController.dispose();
     super.dispose();
@@ -149,6 +153,11 @@ class _CreateNewPasswordScreenState extends State<CreateNewPasswordScreen> {
             _passwordError = result.message;
           }
         });
+        if (result.code == 'WEAK_PASSWORD') {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _passwordFocusNode.requestFocus();
+          });
+        }
         ScaffoldMessenger.of(context)
           ..clearSnackBars()
           ..showSnackBar(
@@ -302,6 +311,7 @@ class _CreateNewPasswordScreenState extends State<CreateNewPasswordScreen> {
                                     label: 'New Password*',
                                     hintText: 'Enter new password',
                                     controller: _passwordController,
+                                    focusNode: _passwordFocusNode,
                                     obscureText: _obscurePassword,
                                     textInputAction: TextInputAction.next,
                                     errorText: _passwordError,
@@ -310,6 +320,7 @@ class _CreateNewPasswordScreenState extends State<CreateNewPasswordScreen> {
                                         () => _obscurePassword =
                                             !_obscurePassword,
                                       );
+                                      _passwordFocusNode.requestFocus();
                                     },
                                     onChanged: (val) {
                                       if (_submitted) {
@@ -331,6 +342,7 @@ class _CreateNewPasswordScreenState extends State<CreateNewPasswordScreen> {
                                     label: 'Confirm New Password*',
                                     hintText: 'Re-enter new password',
                                     controller: _confirmController,
+                                    focusNode: _confirmFocusNode,
                                     obscureText: _obscureConfirm,
                                     textInputAction: TextInputAction.done,
                                     errorText: _confirmError,
@@ -339,6 +351,7 @@ class _CreateNewPasswordScreenState extends State<CreateNewPasswordScreen> {
                                         () => _obscureConfirm =
                                             !_obscureConfirm,
                                       );
+                                      _confirmFocusNode.requestFocus();
                                     },
                                     onChanged: (val) {
                                       if (_submitted) {
@@ -527,6 +540,7 @@ class _PasswordPillInput extends StatelessWidget {
     required this.controller,
     required this.obscureText,
     required this.onToggleObscure,
+    this.focusNode,
     this.textInputAction,
     this.errorText,
     this.onChanged,
@@ -536,6 +550,7 @@ class _PasswordPillInput extends StatelessWidget {
   final String label;
   final String hintText;
   final TextEditingController controller;
+  final FocusNode? focusNode;
   final bool obscureText;
   final VoidCallback onToggleObscure;
   final TextInputAction? textInputAction;
@@ -562,8 +577,11 @@ class _PasswordPillInput extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        Container(
-          height: 46,
+        GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: () => focusNode?.requestFocus(),
+          child: Container(
+            height: 46,
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(999),
@@ -593,6 +611,7 @@ class _PasswordPillInput extends StatelessWidget {
               Expanded(
                 child: TextField(
                   controller: controller,
+                  focusNode: focusNode,
                   obscureText: obscureText,
                   autocorrect: false,
                   enableSuggestions: false,
@@ -630,6 +649,7 @@ class _PasswordPillInput extends StatelessWidget {
               ),
             ],
           ),
+        ),
         ),
         if (hasError) ...[
           const SizedBox(height: 6),
