@@ -637,6 +637,46 @@ void main() {
         expect(find.text('00'), findsOneWidget);
         expect(find.text('Pending Approval'), findsNothing);
         expect(find.text('Verified'), findsNWidgets(2));
+
+        // Clear SnackBar before tapping Add User FAB
+        ScaffoldMessenger.of(
+          tester.element(find.byTooltip('Add User')),
+        ).clearSnackBars();
+        await tester.pumpAndSettle();
+
+        // Tap Add User FAB -> opens Add New User dialog (Estate Manager default)
+        await tester.tap(find.byTooltip('Add User'));
+        await tester.pumpAndSettle();
+        expect(find.text('Add New User'), findsOneWidget);
+        expect(find.text('User Role'), findsOneWidget);
+        expect(find.text('Estate Manager'), findsOneWidget);
+        expect(find.text('Unique User ID'), findsOneWidget);
+        expect(find.text('Mail address'), findsOneWidget);
+        expect(find.text('Status'), findsNothing);
+
+        // Switch dropdown to Admin -> shows Unique User ID, Mail address, AND Status
+        await tester.tap(find.text('Estate Manager'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Admin').last);
+        await tester.pumpAndSettle();
+        expect(find.text('Unique User ID'), findsOneWidget);
+        expect(find.text('Mail address'), findsOneWidget);
+        expect(find.text('Status'), findsOneWidget);
+
+        // Switch dropdown to Driver -> hides Unique User ID & Mail address, keeps Status
+        await tester.tap(find.text('Admin').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Driver').last);
+        await tester.pumpAndSettle();
+        expect(find.text('Unique User ID'), findsNothing);
+        expect(find.text('Mail address'), findsNothing);
+        expect(find.text('Status'), findsOneWidget);
+
+        // Save new Driver -> adds Kumar Jayakody to the user list
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect(find.text('Added Driver: Kumar Jayakody.'), findsOneWidget);
+        expect(find.text('Kumar Jayakody'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

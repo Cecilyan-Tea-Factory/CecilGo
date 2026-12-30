@@ -581,18 +581,7 @@ class _AdminVehicleManagementViewState
   void _showAddVehicleDialog() {
     HapticFeedback.lightImpact();
     if (_segment != _ManagementSegment.vehicle) {
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              'New User creation form coming soon.',
-              style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600),
-            ),
-            backgroundColor: const Color(0xFF074221),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+      _showAddUserDialog();
       return;
     }
 
@@ -641,6 +630,123 @@ class _AdminVehicleManagementViewState
                 SnackBar(
                   content: Text(
                     'Added vehicle $plate ($vehicleType).',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  backgroundColor: const Color(0xFF053B1D),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+          },
+        );
+      },
+      transitionBuilder: (context, animation, _, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedBuilder(
+                  animation: curved,
+                  builder: (_, _) {
+                    final sigma = 5.0 * curved.value;
+                    if (sigma < 0.08) return const SizedBox.expand();
+                    return BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+                      child: const SizedBox.expand(),
+                    );
+                  },
+                ),
+              ),
+            ),
+            Center(
+              child: FadeTransition(
+                opacity: curved,
+                child: ScaleTransition(
+                  scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+                  child: child,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _showAddUserDialog() {
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Add New User',
+      barrierColor: const Color(0x6B07180E),
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (dialogContext, _, _) {
+        return _AddUserDialog(
+          onCancel: () => Navigator.of(dialogContext).pop(),
+          onSave: ({
+            required _AddUserRoleOption role,
+            required String uniqueUserId,
+            required String fullName,
+            required String mobile,
+            required String email,
+            required _AddUserStatusOption status,
+          }) {
+            final approvalState = switch (role) {
+              _AddUserRoleOption.estateManager => _UserApprovalState.verified,
+              _AddUserRoleOption.admin =>
+                status == _AddUserStatusOption.pending
+                    ? _UserApprovalState.pending
+                    : _UserApprovalState.admin,
+              _AddUserRoleOption.driver =>
+                status == _AddUserStatusOption.pending
+                    ? _UserApprovalState.pending
+                    : _UserApprovalState.verified,
+            };
+
+            final roleBadgeLabel = switch (role) {
+              _AddUserRoleOption.estateManager => 'Manager',
+              _AddUserRoleOption.admin => 'Admin',
+              _AddUserRoleOption.driver => 'Driver',
+            };
+
+            final avatarColor = switch (role) {
+              _AddUserRoleOption.estateManager => const Color(0xFF4F6B54),
+              _AddUserRoleOption.admin => const Color(0xFF1E4432),
+              _AddUserRoleOption.driver => const Color(0xFF285543),
+            };
+
+            setState(() {
+              _users.insert(
+                0,
+                _ManagedUser(
+                  name: fullName,
+                  userId: uniqueUserId.isEmpty
+                      ? 'DRV-${(_users.length + 19).toString().padLeft(2, '0')}'
+                      : uniqueUserId,
+                  roleLabel: roleBadgeLabel,
+                  mobile: mobile,
+                  email: email,
+                  state: approvalState,
+                  avatarBg: avatarColor,
+                  showAuditLog: role == _AddUserRoleOption.admin,
+                ),
+              );
+              _selectedUserFilter = _UserFilterStatus.all;
+            });
+
+            Navigator.of(dialogContext).pop();
+            ScaffoldMessenger.of(context)
+              ..clearSnackBars()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'Added ${role.label}: $fullName.',
                     style: GoogleFonts.plusJakartaSans(
                       fontWeight: FontWeight.w600,
                     ),
@@ -2600,6 +2706,547 @@ class _DialogPillBox extends StatelessWidget {
         ),
       ),
       child: child,
+    );
+  }
+}
+
+enum _AddUserRoleOption {
+  estateManager('Estate Manager'),
+  admin('Admin'),
+  driver('Driver');
+
+  const _AddUserRoleOption(this.label);
+  final String label;
+}
+
+enum _AddUserStatusOption {
+  active('Active', Color(0xFF18A558)),
+  pending('Pending', Color(0xFFD99B26)),
+  inactive('Inactive', Color(0xFF7B8C83));
+
+  const _AddUserStatusOption(this.label, this.dotColor);
+  final String label;
+  final Color dotColor;
+}
+
+/// Centered "Add New User" modal dialog that dynamically adjusts its form
+/// fields when switching User Role between Estate Manager, Admin, and Driver.
+class _AddUserDialog extends StatefulWidget {
+  const _AddUserDialog({
+    required this.onCancel,
+    required this.onSave,
+  });
+
+  final VoidCallback onCancel;
+  final void Function({
+    required _AddUserRoleOption role,
+    required String uniqueUserId,
+    required String fullName,
+    required String mobile,
+    required String email,
+    required _AddUserStatusOption status,
+  }) onSave;
+
+  @override
+  State<_AddUserDialog> createState() => _AddUserDialogState();
+}
+
+class _AddUserDialogState extends State<_AddUserDialog> {
+  _AddUserRoleOption _selectedRole = _AddUserRoleOption.estateManager;
+  _AddUserStatusOption _selectedStatus = _AddUserStatusOption.active;
+
+  final TextEditingController _userIdController =
+      TextEditingController(text: 'CG-MGR-8046');
+  final TextEditingController _nameController =
+      TextEditingController(text: 'Dumindu Samarakoon');
+  final TextEditingController _mobileController =
+      TextEditingController(text: '77 123 8940');
+  final TextEditingController _emailController =
+      TextEditingController(text: 'DS_57@gmail.com');
+
+  String? _userIdError;
+  String? _nameError;
+  String? _mobileError;
+
+  bool get _showUniqueUserId =>
+      _selectedRole == _AddUserRoleOption.estateManager ||
+      _selectedRole == _AddUserRoleOption.admin;
+
+  bool get _showMailAddress =>
+      _selectedRole == _AddUserRoleOption.estateManager ||
+      _selectedRole == _AddUserRoleOption.admin;
+
+  bool get _showStatus =>
+      _selectedRole == _AddUserRoleOption.admin ||
+      _selectedRole == _AddUserRoleOption.driver;
+
+  @override
+  void dispose() {
+    _userIdController.dispose();
+    _nameController.dispose();
+    _mobileController.dispose();
+    _emailController.dispose();
+    super.dispose();
+  }
+
+  void _onRoleChanged(_AddUserRoleOption newRole) {
+    if (newRole == _selectedRole) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _selectedRole = newRole;
+      _userIdError = null;
+      _nameError = null;
+      _mobileError = null;
+
+      // Update contextual default placeholders matching the 3 role designs
+      // only if the admin hasn't typed a custom value yet.
+      if (newRole == _AddUserRoleOption.estateManager) {
+        if (_userIdController.text.isEmpty ||
+            _userIdController.text == 'CG-ADM-6093') {
+          _userIdController.text = 'CG-MGR-8046';
+        }
+        if (_nameController.text == 'Kumar Jayakody') {
+          _nameController.text = 'Dumindu Samarakoon';
+        }
+      } else if (newRole == _AddUserRoleOption.admin) {
+        if (_userIdController.text.isEmpty ||
+            _userIdController.text == 'CG-MGR-8046') {
+          _userIdController.text = 'CG-ADM-6093';
+        }
+        if (_nameController.text == 'Kumar Jayakody') {
+          _nameController.text = 'Dumindu Samarakoon';
+        }
+      } else if (newRole == _AddUserRoleOption.driver) {
+        if (_nameController.text == 'Dumindu Samarakoon') {
+          _nameController.text = 'Kumar Jayakody';
+        }
+      }
+    });
+  }
+
+  void _handleSave() {
+    final name = _nameController.text.trim();
+    final mobileDigits = _mobileController.text.trim();
+    final userId = _userIdController.text.trim();
+
+    String? idErr;
+    String? nameErr;
+    String? mobErr;
+
+    if (_showUniqueUserId && userId.isEmpty) {
+      idErr = 'Enter a Unique User ID.';
+    }
+    if (name.length < 2) {
+      nameErr = 'Enter the user\'s full name.';
+    }
+    if (mobileDigits.replaceAll(RegExp(r'\D'), '').length < 9) {
+      mobErr = 'Enter a valid 9-digit mobile number.';
+    }
+
+    if (idErr != null || nameErr != null || mobErr != null) {
+      setState(() {
+        _userIdError = idErr;
+        _nameError = nameErr;
+        _mobileError = mobErr;
+      });
+      return;
+    }
+
+    HapticFeedback.mediumImpact();
+    widget.onSave(
+      role: _selectedRole,
+      uniqueUserId: _showUniqueUserId ? userId : '',
+      fullName: name,
+      mobile: '+94 $mobileDigits',
+      email: _showMailAddress ? _emailController.text.trim() : '',
+      status: _showStatus ? _selectedStatus : _AddUserStatusOption.active,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final maxDialogHeight = MediaQuery.sizeOf(context).height * 0.86;
+    final viewInsets = MediaQuery.viewInsetsOf(context);
+
+    return Material(
+      color: Colors.transparent,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + viewInsets.bottom),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 360,
+            maxHeight: maxDialogHeight,
+          ),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEEF6F0),
+              borderRadius: BorderRadius.circular(28),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x38052010),
+                  blurRadius: 28,
+                  offset: Offset(0, 12),
+                ),
+              ],
+            ),
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Centered Title: Add New User
+                    Text(
+                      'Add New User',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF0A4A25),
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+
+                    // 1. User Role Dropdown (Estate Manager | Admin | Driver)
+                    const _DialogFieldLabel('User Role'),
+                    _DialogPillBox(
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<_AddUserRoleOption>(
+                          value: _selectedRole,
+                          isExpanded: true,
+                          isDense: true,
+                          icon: const Icon(
+                            Icons.arrow_drop_down_rounded,
+                            color: Color(0xFF0A4A25),
+                            size: 24,
+                          ),
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF1A2920),
+                          ),
+                          items: [
+                            for (final role in _AddUserRoleOption.values)
+                              DropdownMenuItem(
+                                value: role,
+                                child: Text(role.label),
+                              ),
+                          ],
+                          onChanged: (val) {
+                            if (val != null) _onRoleChanged(val);
+                          },
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // 2. Unique User ID (Estate Manager & Admin only)
+                    if (_showUniqueUserId) ...[
+                      const _DialogFieldLabel('Unique User ID'),
+                      _DialogPillBox(
+                        hasError: _userIdError != null,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _userIdController,
+                                onChanged: (_) {
+                                  if (_userIdError != null) {
+                                    setState(() => _userIdError = null);
+                                  }
+                                },
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF1A2920),
+                                ),
+                                decoration: InputDecoration(
+                                  border: InputBorder.none,
+                                  isCollapsed: true,
+                                  hintText:
+                                      _selectedRole == _AddUserRoleOption.admin
+                                          ? 'CG-ADM-6093'
+                                          : 'CG-MGR-8046',
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Tooltip(
+                              message: 'Copy User ID',
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  Clipboard.setData(
+                                    ClipboardData(
+                                      text: _userIdController.text.trim(),
+                                    ),
+                                  );
+                                },
+                                child: const Padding(
+                                  padding: EdgeInsets.all(2),
+                                  child: Icon(
+                                    Icons.qr_code_scanner_rounded,
+                                    size: 18,
+                                    color: Color(0xFF3E4F45),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_userIdError != null) ...[
+                        const SizedBox(height: 4),
+                        Padding(
+                          padding: const EdgeInsets.only(left: 10),
+                          child: Text(
+                            _userIdError!,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFFB42318),
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                    ],
+
+                    // 3. Full Name (All roles)
+                    const _DialogFieldLabel('Full Name'),
+                    _DialogPillBox(
+                      hasError: _nameError != null,
+                      child: TextField(
+                        controller: _nameController,
+                        onChanged: (_) {
+                          if (_nameError != null) {
+                            setState(() => _nameError = null);
+                          }
+                        },
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF1A2920),
+                        ),
+                        decoration: const InputDecoration(
+                          border: InputBorder.none,
+                          isCollapsed: true,
+                          hintText: 'Enter full name',
+                        ),
+                      ),
+                    ),
+                    if (_nameError != null) ...[
+                      const SizedBox(height: 4),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 10),
+                        child: Text(
+                          _nameError!,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFFB42318),
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+
+                    // 4. Mobile Number (+94 | digits + phone icon — All roles)
+                    const _DialogFieldLabel('Mobile Number'),
+                    _DialogPillBox(
+                      hasError: _mobileError != null,
+                      child: Row(
+                        children: [
+                          Text(
+                            '+94',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 12.8,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF1D4D2E),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            width: 1.2,
+                            height: 16,
+                            color: const Color(0xFF9AD0A8),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextField(
+                              controller: _mobileController,
+                              keyboardType: TextInputType.phone,
+                              onChanged: (_) {
+                                if (_mobileError != null) {
+                                  setState(() => _mobileError = null);
+                                }
+                              },
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF1A2920),
+                              ),
+                              decoration: const InputDecoration(
+                                border: InputBorder.none,
+                                isCollapsed: true,
+                                hintText: '77 123 8940',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Icon(
+                            Icons.phone_android_rounded,
+                            size: 18,
+                            color: Color(0xFF1B5E34),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (_mobileError != null) ...[
+                      const SizedBox(height: 4),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 10),
+                        child: Text(
+                          _mobileError!,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFFB42318),
+                          ),
+                        ),
+                      ),
+                    ],
+
+                    // 5. Mail address (Estate Manager & Admin only)
+                    if (_showMailAddress) ...[
+                      const SizedBox(height: 12),
+                      const _DialogFieldLabel('Mail address'),
+                      _DialogPillBox(
+                        child: TextField(
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF1A2920),
+                          ),
+                          decoration: const InputDecoration(
+                            border: InputBorder.none,
+                            isCollapsed: true,
+                            hintText: 'name@cecilgo.lk',
+                          ),
+                        ),
+                      ),
+                    ],
+
+                    // 6. Status Dropdown with colored dot (Admin & Driver only)
+                    if (_showStatus) ...[
+                      const SizedBox(height: 12),
+                      const _DialogFieldLabel('Status'),
+                      _DialogPillBox(
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<_AddUserStatusOption>(
+                            value: _selectedStatus,
+                            isExpanded: true,
+                            isDense: true,
+                            icon: const Icon(
+                              Icons.arrow_drop_down_rounded,
+                              color: Color(0xFF0A4A25),
+                              size: 24,
+                            ),
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF1A2920),
+                            ),
+                            items: [
+                              for (final s in _AddUserStatusOption.values)
+                                DropdownMenuItem(
+                                  value: s,
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 9,
+                                        height: 9,
+                                        decoration: BoxDecoration(
+                                          color: s.dotColor,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(s.label),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                            onChanged: (val) {
+                              if (val != null) {
+                                setState(() => _selectedStatus = val);
+                              }
+                            },
+                          ),
+                        ),
+                      ),
+                    ],
+
+                    const SizedBox(height: 22),
+
+                    // Cancel & Save Row
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextButton(
+                            onPressed: widget.onCancel,
+                            child: Text(
+                              'Cancel',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF0A4A25),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: SizedBox(
+                            height: 44,
+                            child: ElevatedButton(
+                              onPressed: _handleSave,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF053B1D),
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                              ),
+                              child: Text(
+                                'Save',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
