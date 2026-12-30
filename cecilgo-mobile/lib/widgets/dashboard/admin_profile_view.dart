@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -1346,15 +1344,11 @@ class _PersonalInformationSheetState extends State<_PersonalInformationSheet> {
   void _handleSave() {
     HapticFeedback.mediumImpact();
     final updatedName = _nameController.text.trim();
-    final updatedMobileDigits = _mobileController.text.trim();
-    final updatedEmail = _emailController.text.trim();
 
     widget.onSave(
       fullName: updatedName.isEmpty ? widget.fullName : updatedName,
-      mobile: updatedMobileDigits.isEmpty
-          ? widget.mobile
-          : '+94 $updatedMobileDigits',
-      email: updatedEmail.isEmpty ? widget.email : updatedEmail,
+      mobile: widget.mobile,
+      email: widget.email,
       profileImageBytes: _selectedImageBytes,
     );
   }
@@ -1530,16 +1524,15 @@ class _PersonalInformationSheetState extends State<_PersonalInformationSheet> {
                   _SheetPillField(
                     label: 'Full Name',
                     controller: _nameController,
-                    textInputAction: TextInputAction.next,
+                    textInputAction: TextInputAction.done,
                   ),
                   const SizedBox(height: 12),
 
-                  // Mobile Number with +94 | prefix and phone icon
+                  // Mobile Number (non-editable)
                   _SheetPillField(
                     label: 'Mobile Number',
                     controller: _mobileController,
-                    keyboardType: TextInputType.phone,
-                    textInputAction: TextInputAction.next,
+                    readOnly: true,
                     prefixWidget: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -1548,40 +1541,49 @@ class _PersonalInformationSheetState extends State<_PersonalInformationSheet> {
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w700,
-                            color: const Color(0xFF1D4D2E),
+                            color: const Color(0xFF425449),
                           ),
                         ),
                         const SizedBox(width: 8),
                         Container(
                           width: 1.2,
                           height: 18,
-                          color: const Color(0xFF9AD0A8),
+                          color: const Color(0xFFB7CEBE),
                         ),
                         const SizedBox(width: 10),
                       ],
                     ),
                     suffixIcon: const Icon(
-                      Icons.phone_android_rounded,
-                      size: 19,
-                      color: Color(0xFF0E4722),
+                      Icons.lock_outline_rounded,
+                      size: 16,
+                      color: Color(0xFF6B7B72),
                     ),
                   ),
                   const SizedBox(height: 12),
 
-                  // Mail address
+                  // Mail address (non-editable)
                   _SheetPillField(
                     label: 'Mail address',
                     controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.done,
+                    readOnly: true,
+                    suffixIcon: const Icon(
+                      Icons.lock_outline_rounded,
+                      size: 16,
+                      color: Color(0xFF6B7B72),
+                    ),
                   ),
                   const SizedBox(height: 12),
 
-                  // Unique User ID (read-only)
+                  // Unique User ID (non-editable)
                   _SheetPillField(
                     label: 'Unique User ID',
                     controller: _userIdController,
                     readOnly: true,
+                    suffixIcon: const Icon(
+                      Icons.lock_outline_rounded,
+                      size: 16,
+                      color: Color(0xFF6B7B72),
+                    ),
                   ),
                   const SizedBox(height: 24),
 
@@ -1626,7 +1628,6 @@ class _SheetPillField extends StatelessWidget {
     required this.controller,
     this.prefixWidget,
     this.suffixIcon,
-    this.keyboardType,
     this.textInputAction,
     this.readOnly = false,
   });
@@ -1635,7 +1636,6 @@ class _SheetPillField extends StatelessWidget {
   final TextEditingController controller;
   final Widget? prefixWidget;
   final Widget? suffixIcon;
-  final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final bool readOnly;
 
@@ -1659,15 +1659,20 @@ class _SheetPillField extends StatelessWidget {
           height: 46,
           padding: const EdgeInsets.symmetric(horizontal: 16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: readOnly ? const Color(0xFFF3F8F5) : Colors.white,
             borderRadius: BorderRadius.circular(999),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x140E3B20),
-                blurRadius: 10,
-                offset: Offset(0, 3),
-              ),
-            ],
+            border: readOnly
+                ? Border.all(color: const Color(0xFFD2E4D8))
+                : null,
+            boxShadow: readOnly
+                ? null
+                : const [
+                    BoxShadow(
+                      color: Color(0x140E3B20),
+                      blurRadius: 10,
+                      offset: Offset(0, 3),
+                    ),
+                  ],
           ),
           child: Row(
             children: [
@@ -1676,13 +1681,15 @@ class _SheetPillField extends StatelessWidget {
                 child: TextField(
                   controller: controller,
                   readOnly: readOnly,
-                  keyboardType: keyboardType,
+                  enabled: !readOnly,
+                  canRequestFocus: !readOnly,
+                  enableInteractiveSelection: !readOnly,
                   textInputAction: textInputAction,
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
                     color: readOnly
-                        ? const Color(0xFF425449)
+                        ? const Color(0xFF55655C)
                         : const Color(0xFF14241B),
                   ),
                   decoration: const InputDecoration(

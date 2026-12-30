@@ -41,9 +41,9 @@ class ProfileService {
           Uri.parse('${ApiConfig.baseUrl}/profile'),
           headers: await _authHeaders(),
           body: jsonEncode({
-            if (fullName != null) 'fullName': fullName,
-            if (mobileNumber != null) 'mobileNumber': mobileNumber,
-            if (email != null) 'email': email,
+            'fullName': ?fullName,
+            'mobileNumber': ?mobileNumber,
+            'email': ?email,
           }),
         )
         .timeout(ApiConfig.requestTimeout);
