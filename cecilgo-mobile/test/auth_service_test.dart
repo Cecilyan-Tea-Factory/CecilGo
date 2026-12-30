@@ -711,13 +711,20 @@ void main() {
         expect(find.text('Trip VC-105 Completed'), findsOneWidget);
         expect(find.text('Vehicle VC-401 Offline'), findsOneWidget);
         expect(find.text('Trip VC-303 Started'), findsOneWidget);
-        expect(find.text('PERFORMANCE METRIC'), findsOneWidget);
-        expect(find.text('98.4%'), findsOneWidget);
+        expect(find.text('FUEL CONSUMPTION'), findsOneWidget);
+        expect(find.text('SELECT ACTIVE VEHICLE'), findsOneWidget);
+        expect(find.text('AVERAGE MILEAGE CALCULATION'), findsOneWidget);
+        expect(find.text('4.80 km/L'), findsOneWidget);
+        expect(find.text('Cruise / Haul'), findsOneWidget);
+        expect(find.text('Hill Climb'), findsOneWidget);
+        expect(find.text('Idle & Station'), findsOneWidget);
 
-        // Switching date range updates performance metric dynamically
-        await tester.tap(find.text('Last 7 Days'));
+        // Selecting VC-401 updates mileage calculation & efficiency donut live
+        await tester.ensureVisible(find.text('Offline'));
+        await tester.tap(find.text('Offline'));
         await tester.pumpAndSettle();
-        expect(find.text('96.8%'), findsOneWidget);
+        expect(find.text('5.10 km/L'), findsOneWidget);
+        expect(find.text('121%'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

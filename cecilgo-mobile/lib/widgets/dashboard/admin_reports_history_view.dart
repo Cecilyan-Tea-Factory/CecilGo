@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -5,14 +7,14 @@ import 'package:google_fonts/google_fonts.dart';
 import '../cecilgo_logo_mark_welcomescreen.dart';
 
 enum _ReportRange {
-  today('Today', '98.4%'),
-  last7Days('Last 7 Days', '96.8%'),
-  thisMonth('This Month', '95.2%'),
-  custom('Custom', '97.1%');
+  today('Today', 1.0),
+  last7Days('Last 7 Days', 6.4),
+  thisMonth('This Month', 24.5),
+  custom('Custom', 3.2);
 
-  const _ReportRange(this.label, this.performanceMetric);
+  const _ReportRange(this.label, this.multiplier);
   final String label;
-  final String performanceMetric;
+  final double multiplier;
 }
 
 class _TimelineEvent {
@@ -35,24 +37,42 @@ class _TimelineEvent {
   final Color titleColor;
 }
 
-class _DailyLoadBar {
-  const _DailyLoadBar({
-    required this.day,
-    required this.fraction,
-    required this.tripsCount,
-    this.isEcoSurge = false,
-    this.isTodayHighlight = false,
+class _FuelVehicleReport {
+  const _FuelVehicleReport({
+    required this.code,
+    required this.shortType,
+    required this.fullType,
+    required this.statusLabel,
+    required this.dotColor,
+    required this.badgeBg,
+    required this.badgeText,
+    required this.baseDistanceKm,
+    required this.baseFuelLitres,
+    required this.targetPercent,
+    required this.deltaPercent,
+    required this.cruiseShare,
+    required this.hillShare,
+    required this.idleShare,
   });
 
-  final String day;
-  final double fraction;
-  final int tripsCount;
-  final bool isEcoSurge;
-  final bool isTodayHighlight;
+  final String code;
+  final String shortType;
+  final String fullType;
+  final String statusLabel;
+  final Color dotColor;
+  final Color badgeBg;
+  final Color badgeText;
+  final int baseDistanceKm;
+  final double baseFuelLitres;
+  final int targetPercent;
+  final int deltaPercent;
+  final double cruiseShare;
+  final double hillShare;
+  final double idleShare;
 }
 
 /// Admin Reports and History screen matching the CecilGo vertical timeline
-/// and weekly activity performance chart design.
+/// and interactive Fuel Consumption analytics card design.
 class AdminReportsHistoryView extends StatefulWidget {
   const AdminReportsHistoryView({super.key});
 
@@ -63,6 +83,8 @@ class AdminReportsHistoryView extends StatefulWidget {
 
 class _AdminReportsHistoryViewState extends State<AdminReportsHistoryView> {
   _ReportRange _selectedRange = _ReportRange.today;
+  String _selectedVehicleCode = 'VC-105';
+  bool _vehicleListExpanded = true;
 
   static const List<_TimelineEvent> _todayEvents = [
     _TimelineEvent(
@@ -94,25 +116,79 @@ class _AdminReportsHistoryViewState extends State<AdminReportsHistoryView> {
     ),
   ];
 
-  static const List<_DailyLoadBar> _weeklyBars = [
-    _DailyLoadBar(day: 'Mon', fraction: 0.62, tripsCount: 18),
-    _DailyLoadBar(day: 'Tue', fraction: 0.78, tripsCount: 24),
-    _DailyLoadBar(
-      day: 'Wed',
-      fraction: 0.88,
-      tripsCount: 29,
-      isEcoSurge: true,
+  static const List<_FuelVehicleReport> _vehicleReports = [
+    _FuelVehicleReport(
+      code: 'VC-105',
+      shortType: 'Cargo',
+      fullType: 'Cargo Truck',
+      statusLabel: 'Active',
+      dotColor: Color(0xFF15A45C),
+      badgeBg: Color(0xFFDFF3E5),
+      badgeText: Color(0xFF0E5E2F),
+      baseDistanceKm: 348,
+      baseFuelLitres: 72.50,
+      targetPercent: 114,
+      deltaPercent: 14,
+      cruiseShare: 0.72,
+      hillShare: 0.16,
+      idleShare: 0.12,
     ),
-    _DailyLoadBar(day: 'Thu', fraction: 0.96, tripsCount: 31),
-    _DailyLoadBar(day: 'Fri', fraction: 0.82, tripsCount: 26),
-    _DailyLoadBar(day: 'Sat', fraction: 0.56, tripsCount: 16),
-    _DailyLoadBar(
-      day: 'Sun',
-      fraction: 0.92,
-      tripsCount: 28,
-      isTodayHighlight: true,
+    _FuelVehicleReport(
+      code: 'VC-401',
+      shortType: 'Bulk Van',
+      fullType: 'Bulk Van',
+      statusLabel: 'Offline',
+      dotColor: Color(0xFFD18116),
+      badgeBg: Color(0xFFFEF0D8),
+      badgeText: Color(0xFF9C5E08),
+      baseDistanceKm: 182,
+      baseFuelLitres: 35.69,
+      targetPercent: 121,
+      deltaPercent: 21,
+      cruiseShare: 0.68,
+      hillShare: 0.22,
+      idleShare: 0.10,
+    ),
+    _FuelVehicleReport(
+      code: 'VC-303',
+      shortType: 'Carrier',
+      fullType: 'Leaf Carrier',
+      statusLabel: 'En Route',
+      dotColor: Color(0xFF115D33),
+      badgeBg: Color(0xFFE3F4E8),
+      badgeText: Color(0xFF0F552C),
+      baseDistanceKm: 260,
+      baseFuelLitres: 59.09,
+      targetPercent: 105,
+      deltaPercent: 5,
+      cruiseShare: 0.64,
+      hillShare: 0.24,
+      idleShare: 0.12,
+    ),
+    _FuelVehicleReport(
+      code: 'WP-2081',
+      shortType: 'Cargo',
+      fullType: 'Cargo Truck',
+      statusLabel: 'Active',
+      dotColor: Color(0xFF115D33),
+      badgeBg: Color(0xFFE3F4E8),
+      badgeText: Color(0xFF0F552C),
+      baseDistanceKm: 310,
+      baseFuelLitres: 67.39,
+      targetPercent: 109,
+      deltaPercent: 9,
+      cruiseShare: 0.70,
+      hillShare: 0.18,
+      idleShare: 0.12,
     ),
   ];
+
+  _FuelVehicleReport get _selectedVehicle {
+    return _vehicleReports.firstWhere(
+      (v) => v.code == _selectedVehicleCode,
+      orElse: () => _vehicleReports.first,
+    );
+  }
 
   void _handleExportCsv() {
     HapticFeedback.lightImpact();
@@ -130,20 +206,20 @@ class _AdminReportsHistoryViewState extends State<AdminReportsHistoryView> {
       );
   }
 
-  void _handleDayTap(_DailyLoadBar bar) {
+  void _handleShareFuelReport(_FuelVehicleReport vehicle) {
     HapticFeedback.selectionClick();
+    final distance = (vehicle.baseDistanceKm * _selectedRange.multiplier).round();
+    final fuel = vehicle.baseFuelLitres * _selectedRange.multiplier;
+    final avg = (distance / fuel).toStringAsFixed(2);
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
         SnackBar(
           content: Text(
-            '${bar.day}: ${bar.tripsCount} trips completed'
-            '${bar.isEcoSurge ? ' (Eco Surge)' : ''}',
+            'Shared ${vehicle.code} fuel summary ($distance km • $avg km/L).',
             style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600),
           ),
-          backgroundColor: bar.isEcoSurge
-              ? const Color(0xFF7D4C04)
-              : const Color(0xFF0A4A25),
+          backgroundColor: const Color(0xFF0A4A25),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -284,193 +360,389 @@ class _AdminReportsHistoryViewState extends State<AdminReportsHistoryView> {
           ),
           const SizedBox(height: 16),
 
-          // 5. Performance Metric & Weekly Activity Load Chart Card
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(26),
-              border: Border.all(color: const Color(0xFFE5EFE8)),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x120E3B20),
-                  blurRadius: 18,
-                  offset: Offset(0, 6),
+          // 5. Fuel Consumption, Vehicle Selector & Efficiency Donut Card
+          _buildFuelConsumptionCard(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFuelConsumptionCard() {
+    final selected = _selectedVehicle;
+    final distanceKm = (selected.baseDistanceKm * _selectedRange.multiplier)
+        .round();
+    final fuelLitres = selected.baseFuelLitres * _selectedRange.multiplier;
+    final avgMileage = distanceKm / fuelLitres;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: const Color(0xFFE5EFE8)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x120E3B20),
+            blurRadius: 18,
+            offset: Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Top Header Row: FUEL CONSUMPTION + Selected Vehicle Pill + Export Icon
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'FUEL CONSUMPTION',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF283A30),
+                    letterSpacing: 0.35,
+                  ),
                 ),
-              ],
+              ),
+              const SizedBox(width: 6),
+              GestureDetector(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _vehicleListExpanded = !_vehicleListExpanded);
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFECF6EF),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: const Color(0xFFCBE3D1)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: selected.dotColor,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        '${selected.code} • ${selected.shortType}',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11.2,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF0E4722),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        _vehicleListExpanded
+                            ? Icons.keyboard_arrow_down_rounded
+                            : Icons.keyboard_arrow_up_rounded,
+                        size: 16,
+                        color: const Color(0xFF283A30),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Tooltip(
+                message: 'Share Fuel Report',
+                child: InkWell(
+                  onTap: () => _handleShareFuelReport(selected),
+                  borderRadius: BorderRadius.circular(999),
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEFF7F1),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: const Color(0xFFD5E6DA)),
+                    ),
+                    child: const Icon(
+                      Icons.open_in_new_rounded,
+                      size: 15,
+                      color: Color(0xFF283A30),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // Inner Select Active Vehicle Container
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            child: _vehicleListExpanded
+                ? Container(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+                    margin: const EdgeInsets.only(bottom: 12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF6FBF7),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFD2E8D8)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(left: 4, bottom: 8),
+                          child: Text(
+                            'SELECT ACTIVE VEHICLE',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 10.2,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF425B4B),
+                              letterSpacing: 0.4,
+                            ),
+                          ),
+                        ),
+                        for (final v in _vehicleReports) ...[
+                          _ActiveVehicleSelectRow(
+                            vehicle: v,
+                            isSelected: v.code == selected.code,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _selectedVehicleCode = v.code);
+                            },
+                          ),
+                          if (v != _vehicleReports.last)
+                            const SizedBox(height: 4),
+                        ],
+                      ],
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+
+          // Average Mileage Calculation Strip
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF6FBF7),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFFE2EEE5)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Header Row: Metric Value + Analytics Icon Circle
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'AVERAGE MILEAGE CALCULATION',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 9.8,
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFF4F6458),
+                          letterSpacing: 0.3,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Distance ÷ Fuel Volume',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 9.8,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF5D7065),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '$distanceKm km  ÷  ${fuelLitres.toStringAsFixed(2)} L  =',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF4F5D55),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '${avgMileage.toStringAsFixed(2)} km/L',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF0E2919),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Consumption Breakdown & Efficiency Donut Card
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF6FBF7),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFFE2EEE5)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'PERFORMANCE METRIC',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              color: const Color(0xFF56685E),
-                              letterSpacing: 0.45,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _selectedRange.performanceMetric,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 28,
-                              fontWeight: FontWeight.w800,
-                              color: const Color(0xFF0A4A25),
-                              letterSpacing: -0.6,
-                            ),
-                          ),
-                        ],
+                      child: Text(
+                        'CONSUMPTION BREAKDOWN &\nEFFICIENCY',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF425449),
+                          height: 1.3,
+                        ),
                       ),
                     ),
                     Container(
-                      width: 40,
-                      height: 40,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFEBF5EE),
-                        shape: BoxShape.circle,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
                       ),
-                      child: const Icon(
-                        Icons.auto_graph_rounded,
-                        color: Color(0xFF0E4722),
-                        size: 20,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFDDF2E3),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const CircleAvatar(
+                            radius: 3.2,
+                            backgroundColor: Color(0xFF0F6B35),
+                          ),
+                          const SizedBox(width: 6),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${selected.targetPercent}%',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: const Color(0xFF0A4A25),
+                                  height: 1.05,
+                                ),
+                              ),
+                              Text(
+                                'Target',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 9.8,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF145E32),
+                                  height: 1.05,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 14),
-
-                // Inner Weekly Activity Load Container
-                Container(
-                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF6FAF7),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFE6EFE9)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Legend Row
-                      Row(
+                Row(
+                  children: [
+                    // Multi-segment Donut Chart
+                    SizedBox(
+                      width: 96,
+                      height: 96,
+                      child: Stack(
+                        alignment: Alignment.center,
                         children: [
-                          Expanded(
-                            child: Text(
-                              'WEEKLY ACTIVITY\nLOAD',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: const Color(0xFF425449),
-                                height: 1.25,
-                              ),
+                          CustomPaint(
+                            size: const Size(96, 96),
+                            painter: _FuelDonutPainter(
+                              cruiseShare: selected.cruiseShare,
+                              hillShare: selected.hillShare,
+                              idleShare: selected.idleShare,
                             ),
                           ),
-                          const _LegendDot(
-                            color: Color(0xFF0A4A25),
-                            label: 'Peak\nDispatch',
-                          ),
-                          const SizedBox(width: 12),
-                          const _LegendDot(
-                            color: Color(0xFFF2AD43),
-                            label: 'Eco\nSurge',
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 18),
-
-                      // 7-Day Capsule Bar Chart
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          for (final bar in _weeklyBars)
-                            Expanded(
-                              child: GestureDetector(
-                                onTap: () => _handleDayTap(bar),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    SizedBox(
-                                      height: 11,
-                                      child: bar.isEcoSurge
-                                          ? Center(
-                                              child: Container(
-                                                width: 6,
-                                                height: 6,
-                                                decoration: const BoxDecoration(
-                                                  color: Color(0xFF8C5308),
-                                                  shape: BoxShape.circle,
-                                                ),
-                                              ),
-                                            )
-                                          : null,
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Container(
-                                      width: 24,
-                                      height: 92,
-                                      decoration: BoxDecoration(
-                                        color: bar.isEcoSurge
-                                            ? const Color(0xFFF6EAD7)
-                                            : bar.isTodayHighlight
-                                                ? const Color(0xFFD6EEDB)
-                                                : const Color(0xFFCED8D2),
-                                        borderRadius:
-                                            BorderRadius.circular(999),
-                                      ),
-                                      alignment: Alignment.bottomCenter,
-                                      child: FractionallySizedBox(
-                                        heightFactor: bar.fraction,
-                                        widthFactor: 1.0,
-                                        child: Container(
-                                          decoration: BoxDecoration(
-                                            color: bar.isEcoSurge
-                                                ? const Color(0xFF7D4800)
-                                                : bar.isTodayHighlight
-                                                    ? const Color(0xFF156E2F)
-                                                    : const Color(0xFF0A4A25),
-                                            borderRadius:
-                                                BorderRadius.circular(999),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      bar.day,
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 10.5,
-                                        fontWeight: (bar.isEcoSurge ||
-                                                bar.isTodayHighlight ||
-                                                bar.day == 'Thu')
-                                            ? FontWeight.w800
-                                            : FontWeight.w600,
-                                        color: bar.isEcoSurge
-                                            ? const Color(0xFF8C5308)
-                                            : bar.isTodayHighlight
-                                                ? const Color(0xFF156E2F)
-                                                : bar.day == 'Thu'
-                                                    ? const Color(0xFF0A4A25)
-                                                    : const Color(0xFF4F5D55),
-                                      ),
-                                    ),
-                                  ],
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                avgMileage.toStringAsFixed(1),
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: const Color(0xFF0E2919),
+                                  height: 1.0,
                                 ),
                               ),
-                            ),
+                              Text(
+                                'km/L',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF145E32),
+                                  height: 1.2,
+                                ),
+                              ),
+                              Text(
+                                '+${selected.deltaPercent}%',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 9.2,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF7B8C83),
+                                  height: 1.2,
+                                ),
+                              ),
+                            ],
+                          ),
                         ],
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 18),
+
+                    // Breakdown Legend
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: const [
+                          _BreakdownLegendItem(
+                            color: Color(0xFF115D33),
+                            label: 'Cruise / Haul',
+                          ),
+                          SizedBox(height: 10),
+                          _BreakdownLegendItem(
+                            color: Color(0xFFD98218),
+                            label: 'Hill Climb',
+                          ),
+                          SizedBox(height: 10),
+                          _BreakdownLegendItem(
+                            color: Color(0xFF7A4608),
+                            label: 'Idle & Station',
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -620,8 +892,117 @@ class _TimelineEventRow extends StatelessWidget {
   }
 }
 
-class _LegendDot extends StatelessWidget {
-  const _LegendDot({
+class _ActiveVehicleSelectRow extends StatelessWidget {
+  const _ActiveVehicleSelectRow({
+    required this.vehicle,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final _FuelVehicleReport vehicle;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final avg = (vehicle.baseDistanceKm / vehicle.baseFuelLitres)
+        .toStringAsFixed(1);
+
+    return Material(
+      color: isSelected ? Colors.white : Colors.transparent,
+      borderRadius: BorderRadius.circular(14),
+      elevation: isSelected ? 2 : 0,
+      shadowColor: const Color(0x140E3B20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          child: Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: vehicle.dotColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: vehicle.code,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 12.8,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF102418),
+                            ),
+                          ),
+                          TextSpan(
+                            text: '  • ${vehicle.fullType}',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11.2,
+                              fontWeight: FontWeight.w500,
+                              color: const Color(0xFF6B7B72),
+                            ),
+                          ),
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      '${vehicle.baseDistanceKm} km  •  $avg km/L',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 10.8,
+                        fontWeight: FontWeight.w500,
+                        color: const Color(0xFF7B8C83),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(
+                  color: vehicle.badgeBg,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  vehicle.statusLabel,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 10.2,
+                    fontWeight: FontWeight.w700,
+                    color: vehicle.badgeText,
+                  ),
+                ),
+              ),
+              if (isSelected) ...[
+                const SizedBox(width: 6),
+                const Icon(
+                  Icons.check_rounded,
+                  size: 16,
+                  color: Color(0xFF115D33),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BreakdownLegendItem extends StatelessWidget {
+  const _BreakdownLegendItem({
     required this.color,
     required this.label,
   });
@@ -632,27 +1013,87 @@ class _LegendDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
-      mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 9,
-          height: 9,
+          width: 11,
+          height: 11,
           decoration: BoxDecoration(
             color: color,
-            borderRadius: BorderRadius.circular(3),
+            borderRadius: BorderRadius.circular(3.5),
           ),
         ),
-        const SizedBox(width: 5),
-        Text(
-          label,
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 9.8,
-            fontWeight: FontWeight.w600,
-            color: const Color(0xFF4F5D55),
-            height: 1.15,
+        const SizedBox(width: 9),
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 11.8,
+              fontWeight: FontWeight.w600,
+              color: const Color(0xFF283A30),
+            ),
           ),
         ),
       ],
     );
+  }
+}
+
+class _FuelDonutPainter extends CustomPainter {
+  const _FuelDonutPainter({
+    required this.cruiseShare,
+    required this.hillShare,
+    required this.idleShare,
+  });
+
+  final double cruiseShare;
+  final double hillShare;
+  final double idleShare;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const strokeWidth = 10.5;
+    final rect = Rect.fromLTWH(
+      strokeWidth / 2,
+      strokeWidth / 2,
+      size.width - strokeWidth,
+      size.height - strokeWidth,
+    );
+
+    final total = cruiseShare + hillShare + idleShare;
+    if (total <= 0) return;
+
+    const startAngle = -math.pi / 2;
+    final cruiseSweep = (cruiseShare / total) * math.pi * 2;
+    final hillSweep = (hillShare / total) * math.pi * 2;
+    final idleSweep = (idleShare / total) * math.pi * 2;
+
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.butt;
+
+    paint.color = const Color(0xFF115D33);
+    canvas.drawArc(rect, startAngle, cruiseSweep, false, paint);
+
+    paint.color = const Color(0xFFD98218);
+    canvas.drawArc(rect, startAngle + cruiseSweep, hillSweep, false, paint);
+
+    paint.color = const Color(0xFF7A4608);
+    canvas.drawArc(
+      rect,
+      startAngle + cruiseSweep + hillSweep,
+      idleSweep,
+      false,
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _FuelDonutPainter oldDelegate) {
+    return oldDelegate.cruiseShare != cruiseShare ||
+        oldDelegate.hillShare != hillShare ||
+        oldDelegate.idleShare != idleShare;
   }
 }
