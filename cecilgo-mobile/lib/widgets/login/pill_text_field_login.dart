@@ -11,6 +11,7 @@ class LoginPillField extends StatelessWidget {
     required this.controller,
     required this.hintText,
     required this.prefixIcon,
+    this.focusNode,
     this.obscureText = false,
     this.keyboardType,
     this.textInputAction,
@@ -25,6 +26,7 @@ class LoginPillField extends StatelessWidget {
   final TextEditingController controller;
   final String hintText;
   final IconData prefixIcon;
+  final FocusNode? focusNode;
   final bool obscureText;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
@@ -69,33 +71,39 @@ class LoginPillField extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        Container(
-          height: 46,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: hasError
-                  ? const Color(0xFFD92626)
-                  : const Color(0xFFE7EFE9),
-              width: hasError ? 1.3 : 1.0,
-            ),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x100E3B20),
-                blurRadius: 16,
-                offset: Offset(0, 5),
+        GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: () => focusNode?.requestFocus(),
+          child: Container(
+            height: 46,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: hasError
+                    ? const Color(0xFFD92626)
+                    : const Color(0xFFE7EFE9),
+                width: hasError ? 1.3 : 1.0,
               ),
-            ],
-          ),
-          child: TextField(
-            controller: controller,
-            obscureText: obscureText,
-            keyboardType: keyboardType,
-            textInputAction: textInputAction,
-            textAlignVertical: TextAlignVertical.center,
-            onChanged: onChanged,
-            onSubmitted: onSubmitted,
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x100E3B20),
+                  blurRadius: 16,
+                  offset: Offset(0, 5),
+                ),
+              ],
+            ),
+            child: TextField(
+              controller: controller,
+              focusNode: focusNode,
+              obscureText: obscureText,
+              autocorrect: !obscureText,
+              enableSuggestions: !obscureText,
+              keyboardType: keyboardType,
+              textInputAction: textInputAction,
+              textAlignVertical: TextAlignVertical.center,
+              onChanged: onChanged,
+              onSubmitted: onSubmitted,
             style: GoogleFonts.plusJakartaSans(
               fontSize: 14,
               fontWeight: FontWeight.w500,
@@ -139,6 +147,7 @@ class LoginPillField extends StatelessWidget {
             ),
           ),
         ),
+        ),
         if (hasError) ...[
           const SizedBox(height: 6),
           Padding(
@@ -149,6 +158,7 @@ class LoginPillField extends StatelessWidget {
                 fontSize: 11.5,
                 fontWeight: FontWeight.w500,
                 color: const Color(0xFFD92626),
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ),

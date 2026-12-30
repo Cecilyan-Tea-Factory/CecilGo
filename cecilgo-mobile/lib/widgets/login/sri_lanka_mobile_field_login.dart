@@ -80,6 +80,7 @@ class SriLankaMobileField extends StatelessWidget {
   const SriLankaMobileField({
     super.key,
     required this.controller,
+    this.focusNode,
     this.label = 'Mobile Number',
     this.requirementLabel = 'REQUIRED',
     this.isValid = false,
@@ -89,6 +90,7 @@ class SriLankaMobileField extends StatelessWidget {
   });
 
   final TextEditingController controller;
+  final FocusNode? focusNode;
   final String label;
   final String requirementLabel;
   final bool isValid;
@@ -134,8 +136,11 @@ class SriLankaMobileField extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        Container(
-          height: 46,
+        GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: () => focusNode?.requestFocus(),
+          child: Container(
+            height: 46,
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(999),
@@ -185,6 +190,7 @@ class SriLankaMobileField extends StatelessWidget {
               Expanded(
                 child: TextField(
                   controller: controller,
+                  focusNode: focusNode,
                   keyboardType: TextInputType.phone,
                   textInputAction: TextInputAction.next,
                   onChanged: onChanged,
@@ -216,6 +222,7 @@ class SriLankaMobileField extends StatelessWidget {
               ],
             ],
           ),
+        ),
         ),
         if (hasError) ...[
           const SizedBox(height: 6),
