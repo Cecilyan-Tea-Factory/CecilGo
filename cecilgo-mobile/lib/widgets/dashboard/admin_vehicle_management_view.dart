@@ -51,14 +51,18 @@ class _ManagedVehicle {
     required this.driverName,
     required this.icon,
     required this.recentFuelEntries,
+    this.gpsTrackerNo = '39756058LOU',
+    this.mileage = '30',
     this.isFuelExpanded = false,
   });
 
-  final String plate;
-  final String typeLabel;
-  final _VehicleFilterStatus status;
+  String plate;
+  String typeLabel;
+  _VehicleFilterStatus status;
   String driverName;
-  final IconData icon;
+  IconData icon;
+  String gpsTrackerNo;
+  String mileage;
   final List<_FuelLogEntry> recentFuelEntries;
   bool isFuelExpanded;
 }
@@ -121,8 +125,86 @@ class _AdminVehicleManagementViewState
   _UserFilterStatus _selectedUserFilter = _UserFilterStatus.all;
   String _searchQuery = '';
 
-  final String _selectedDate = 'Oct 24, 2024';
-  final String _selectedTime = '08:30 AM';
+  DateTime _selectedDate = DateTime.now();
+  TimeOfDay _selectedTime = TimeOfDay.now();
+
+  static const List<String> _monthAbbr = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  String _formatDateFull(DateTime date) =>
+      '${_monthAbbr[date.month - 1]} ${date.day}, ${date.year}';
+
+  String _formatDateShort(DateTime date) =>
+      '${_monthAbbr[date.month - 1]} ${date.day}';
+
+  String _formatTime(TimeOfDay time) {
+    final hour12 = time.hourOfPeriod == 0 ? 12 : time.hourOfPeriod;
+    final minute = time.minute.toString().padLeft(2, '0');
+    final period = time.period == DayPeriod.am ? 'AM' : 'PM';
+    return '${hour12.toString().padLeft(2, '0')}:$minute $period';
+  }
+
+  Future<void> _pickFuelDate() async {
+    HapticFeedback.selectionClick();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2035),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: Color(0xFF0A4A25),
+              onPrimary: Colors.white,
+              surface: Color(0xFFEEF6F0),
+              onSurface: Color(0xFF102418),
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedDate = picked);
+    }
+  }
+
+  Future<void> _pickFuelTime() async {
+    HapticFeedback.selectionClick();
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _selectedTime,
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: Color(0xFF0A4A25),
+              onPrimary: Colors.white,
+              surface: Color(0xFFEEF6F0),
+              onSurface: Color(0xFF102418),
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedTime = picked);
+    }
+  }
 
   late final List<_ManagedVehicle> _vehicles;
   late final List<_ManagedUser> _users;
@@ -465,8 +547,8 @@ class _AdminVehicleManagementViewState
         ..add(
           _FuelLogEntry(
             litres: parsed,
-            ageLabel: 'Just now',
-            dateLabel: 'Oct 24',
+            ageLabel: _formatTime(_selectedTime),
+            dateLabel: _formatDateShort(_selectedDate),
             isLatest: true,
           ),
         )
@@ -584,15 +666,26 @@ class _AdminVehicleManagementViewState
       _showAddUserDialog();
       return;
     }
+    _showVehicleFormDialog();
+  }
+
+  void _showEditVehicleDialog(_ManagedVehicle vehicle) {
+    HapticFeedback.selectionClick();
+    _showVehicleFormDialog(existingVehicle: vehicle);
+  }
+
+  void _showVehicleFormDialog({_ManagedVehicle? existingVehicle}) {
+    final isEditing = existingVehicle != null;
 
     showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
-      barrierLabel: 'Add Vehicle',
+      barrierLabel: isEditing ? 'Edit Vehicle' : 'Add Vehicle',
       barrierColor: const Color(0x6B07180E),
       transitionDuration: const Duration(milliseconds: 220),
       pageBuilder: (dialogContext, _, _) {
         return _AddVehicleDialog(
+          initialVehicle: existingVehicle,
           onCancel: () => Navigator.of(dialogContext).pop(),
           onSave: ({
             required String vehicleType,
@@ -602,26 +695,49 @@ class _AdminVehicleManagementViewState
             required String driverName,
             required String mileage,
           }) {
+            final icon = switch (vehicleType) {
+              'Bulk Van' => Icons.airport_shuttle_outlined,
+              'Leaf Lorry' => Icons.local_shipping_outlined,
+              _ => Icons.local_shipping_outlined,
+            };
+            final normalizedDriver =
+                driverName.isEmpty ? 'Unassigned' : driverName;
+
             setState(() {
-              final icon = switch (vehicleType) {
-                'Bulk Van' => Icons.airport_shuttle_outlined,
-                'Leaf Lorry' => Icons.local_shipping_outlined,
-                _ => Icons.local_shipping_outlined,
-              };
-              _vehicles.insert(
-                0,
-                _ManagedVehicle(
-                  plate: plate,
-                  typeLabel: vehicleType,
-                  status: status,
-                  driverName:
-                      driverName.isEmpty ? 'Unassigned' : driverName,
-                  icon: icon,
-                  recentFuelEntries: [],
-                ),
-              );
-              _fuelControllers[plate] = TextEditingController(text: '30');
-              _selectedFilter = status;
+              if (existingVehicle != null) {
+                final oldPlate = existingVehicle.plate;
+                existingVehicle
+                  ..plate = plate
+                  ..typeLabel = vehicleType
+                  ..status = status
+                  ..driverName = normalizedDriver
+                  ..gpsTrackerNo = gpsTrackerNo
+                  ..mileage = mileage
+                  ..icon = icon;
+                if (oldPlate != plate) {
+                  final existingController = _fuelControllers.remove(oldPlate);
+                  _fuelControllers[plate] =
+                      existingController ?? TextEditingController(text: '30');
+                }
+              } else {
+                _vehicles.insert(
+                  0,
+                  _ManagedVehicle(
+                    plate: plate,
+                    typeLabel: vehicleType,
+                    status: status,
+                    driverName: normalizedDriver,
+                    gpsTrackerNo: gpsTrackerNo,
+                    mileage: mileage,
+                    icon: icon,
+                    recentFuelEntries: [],
+                  ),
+                );
+                _fuelControllers[plate] = TextEditingController(text: '30');
+              }
+              if (_selectedFilter != _VehicleFilterStatus.all) {
+                _selectedFilter = status;
+              }
             });
             Navigator.of(dialogContext).pop();
             ScaffoldMessenger.of(context)
@@ -629,7 +745,9 @@ class _AdminVehicleManagementViewState
               ..showSnackBar(
                 SnackBar(
                   content: Text(
-                    'Added vehicle $plate ($vehicleType).',
+                    isEditing
+                        ? 'Updated vehicle $plate ($vehicleType).'
+                        : 'Added vehicle $plate ($vehicleType).',
                     style: GoogleFonts.plusJakartaSans(
                       fontWeight: FontWeight.w600,
                     ),
@@ -1569,23 +1687,7 @@ class _AdminVehicleManagementViewState
                     borderRadius: BorderRadius.circular(999),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(999),
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        ScaffoldMessenger.of(context)
-                          ..clearSnackBars()
-                          ..showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                'Editing ${vehicle.plate} (${vehicle.typeLabel})',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              backgroundColor: const Color(0xFF074221),
-                              behavior: SnackBarBehavior.floating,
-                            ),
-                          );
-                      },
+                      onTap: () => _showEditVehicleDialog(vehicle),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -1853,7 +1955,8 @@ class _AdminVehicleManagementViewState
                           child: _LabeledPillDisplay(
                             label: 'DATE',
                             icon: Icons.calendar_today_outlined,
-                            value: _selectedDate,
+                            value: _formatDateFull(_selectedDate),
+                            onTap: _pickFuelDate,
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -1861,7 +1964,8 @@ class _AdminVehicleManagementViewState
                           child: _LabeledPillDisplay(
                             label: 'TIME',
                             icon: Icons.schedule_rounded,
-                            value: _selectedTime,
+                            value: _formatTime(_selectedTime),
+                            onTap: _pickFuelTime,
                           ),
                         ),
                       ],
@@ -2151,11 +2255,13 @@ class _LabeledPillDisplay extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.value,
+    this.onTap,
   });
 
   final String label;
   final IconData icon;
   final String value;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -2172,31 +2278,43 @@ class _LabeledPillDisplay extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        Container(
-          height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 11),
-          decoration: BoxDecoration(
-            color: Colors.white,
+        Material(
+          color: Colors.white,
+          shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: const Color(0xFFE2EBE5)),
+            side: const BorderSide(color: Color(0xFFE2EBE5)),
           ),
-          child: Row(
-            children: [
-              Icon(icon, size: 15, color: const Color(0xFF6B7B72)),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 12.2,
-                    fontWeight: FontWeight.w600,
-                    color: const Color(0xFF182A20),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(999),
+            child: Container(
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 11),
+              child: Row(
+                children: [
+                  Icon(icon, size: 15, color: const Color(0xFF6B7B72)),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12.2,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF182A20),
+                      ),
+                    ),
                   ),
-                ),
+                  if (onTap != null)
+                    const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 16,
+                      color: Color(0xFF6B7B72),
+                    ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ],
@@ -2305,13 +2423,15 @@ class _UserFilterChip extends StatelessWidget {
   }
 }
 
-/// Centered "Vehicles" modal dialog matching the Admin Add Vehicle popup design.
+/// Centered "Vehicles" modal dialog matching the Admin Add/Edit Vehicle popup design.
 class _AddVehicleDialog extends StatefulWidget {
   const _AddVehicleDialog({
     required this.onCancel,
     required this.onSave,
+    this.initialVehicle,
   });
 
+  final _ManagedVehicle? initialVehicle;
   final VoidCallback onCancel;
   final void Function({
     required String vehicleType,
@@ -2327,7 +2447,7 @@ class _AddVehicleDialog extends StatefulWidget {
 }
 
 class _AddVehicleDialogState extends State<_AddVehicleDialog> {
-  static const List<String> _vehicleTypes = [
+  static const List<String> _defaultVehicleTypes = [
     'Cargo Truck',
     'Bulk Van',
     'Leaf Lorry',
@@ -2341,17 +2461,38 @@ class _AddVehicleDialogState extends State<_AddVehicleDialog> {
     _VehicleFilterStatus.idle,
   ];
 
-  String _selectedType = 'Cargo Truck';
-  _VehicleFilterStatus _selectedStatus = _VehicleFilterStatus.active;
-  final TextEditingController _plateController =
-      TextEditingController(text: 'WP-2056');
-  final TextEditingController _gpsController =
-      TextEditingController(text: '39756058LOU');
-  final TextEditingController _driverController =
-      TextEditingController(text: 'R.D Samarasinghe');
-  final TextEditingController _mileageController =
-      TextEditingController(text: '30');
+  late final List<String> _vehicleTypes;
+  late String _selectedType;
+  late _VehicleFilterStatus _selectedStatus;
+  late final TextEditingController _plateController;
+  late final TextEditingController _gpsController;
+  late final TextEditingController _driverController;
+  late final TextEditingController _mileageController;
   String? _plateError;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.initialVehicle;
+    _vehicleTypes = List<String>.from(_defaultVehicleTypes);
+    if (existing != null && !_vehicleTypes.contains(existing.typeLabel)) {
+      _vehicleTypes.insert(0, existing.typeLabel);
+    }
+    _selectedType = existing?.typeLabel ?? 'Cargo Truck';
+    _selectedStatus = (existing != null && existing.status != _VehicleFilterStatus.all)
+        ? existing.status
+        : _VehicleFilterStatus.active;
+    _plateController = TextEditingController(text: existing?.plate ?? 'WP-2056');
+    _gpsController =
+        TextEditingController(text: existing?.gpsTrackerNo ?? '39756058LOU');
+    _driverController = TextEditingController(
+      text: existing == null
+          ? 'R.D Samarasinghe'
+          : (existing.driverName == 'Unassigned' ? '' : existing.driverName),
+    );
+    _mileageController =
+        TextEditingController(text: existing?.mileage ?? '30');
+  }
 
   @override
   void dispose() {

@@ -1,9 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../models/auth_models.dart';
 import '../../theme/cecilgo_routes.dart';
+import '../../utils/profile_image_picker.dart';
 import '../cecilgo_logo_mark_welcomescreen.dart';
 
 /// Admin Profile & Preferences screen matching the CecilGo identity card,
@@ -28,6 +31,7 @@ class _AdminProfileViewState extends State<AdminProfileView> {
   static const List<int> _idleOptions = [10, 15, 20, 30];
 
   bool _notificationsEnabled = true;
+  Uint8List? _profileImageBytes;
   int _idlingMinutes = 20;
   String _selectedLanguage = 'English';
 
@@ -346,6 +350,118 @@ class _AdminProfileViewState extends State<AdminProfileView> {
     );
   }
 
+  Future<void> _showPhotoPickerOptions({
+    required bool hasPhoto,
+    required ValueChanged<Uint8List?> onPhotoChanged,
+  }) async {
+    HapticFeedback.selectionClick();
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFFEEF6F0),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFB5C4BA),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Change Profile Picture',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF0A4A25),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  tileColor: Colors.white,
+                  leading: const CircleAvatar(
+                    backgroundColor: Color(0xFFE7F2EA),
+                    child: Icon(
+                      Icons.photo_library_rounded,
+                      color: Color(0xFF0A4A25),
+                    ),
+                  ),
+                  title: Text(
+                    'Choose Photo from Device',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF13261B),
+                    ),
+                  ),
+                  subtitle: Text(
+                    'JPG, PNG or WebP image',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12,
+                      color: const Color(0xFF5D6A62),
+                    ),
+                  ),
+                  onTap: () async {
+                    Navigator.of(sheetContext).pop();
+                    final bytes = await pickProfileImageBytes();
+                    if (bytes != null) {
+                      onPhotoChanged(bytes);
+                    }
+                  },
+                ),
+                if (hasPhoto) ...[
+                  const SizedBox(height: 10),
+                  ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    tileColor: Colors.white,
+                    leading: const CircleAvatar(
+                      backgroundColor: Color(0xFFFDECEC),
+                      child: Icon(
+                        Icons.delete_outline_rounded,
+                        color: Color(0xFFB42318),
+                      ),
+                    ),
+                    title: Text(
+                      'Remove Current Photo',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFFB42318),
+                      ),
+                    ),
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      onPhotoChanged(null);
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   void _showPersonalInformationSheet() {
     HapticFeedback.selectionClick();
     CecilGoRoutes.showBlurredSheet<void>(
@@ -358,15 +474,26 @@ class _AdminProfileViewState extends State<AdminProfileView> {
           email: _email,
           userId: widget.user.userId,
           roleLabel: widget.user.role.toUpperCase(),
+          initialImageBytes: _profileImageBytes,
+          onPickImage: ({
+            required bool hasPhoto,
+            required ValueChanged<Uint8List?> onPhotoChanged,
+          }) =>
+              _showPhotoPickerOptions(
+                hasPhoto: hasPhoto,
+                onPhotoChanged: onPhotoChanged,
+              ),
           onSave: ({
             required String fullName,
             required String mobile,
             required String email,
+            Uint8List? profileImageBytes,
           }) {
             setState(() {
               _fullName = fullName;
               _mobile = mobile;
               _email = email;
+              _profileImageBytes = profileImageBytes;
             });
             Navigator.of(sheetContext).pop();
             ScaffoldMessenger.of(context)
@@ -672,58 +799,87 @@ class _AdminProfileViewState extends State<AdminProfileView> {
             ),
             child: Column(
               children: [
-                // Circular Avatar with green-gold gradient border + check badge
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            Color(0xFF0F6B35),
-                            Color(0xFFD99B26),
-                            Color(0xFF0A4A25),
-                          ],
+                // Circular Avatar with green-gold gradient border + edit camera badge
+                GestureDetector(
+                  onTap: () => _showPhotoPickerOptions(
+                    hasPhoto: _profileImageBytes != null,
+                    onPhotoChanged: (bytes) {
+                      setState(() => _profileImageBytes = bytes);
+                      ScaffoldMessenger.of(context)
+                        ..clearSnackBars()
+                        ..showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              bytes != null
+                                  ? 'Profile picture updated.'
+                                  : 'Profile picture removed.',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            backgroundColor: const Color(0xFF0A4A25),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                    },
+                  ),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Color(0xFF0F6B35),
+                              Color(0xFFD99B26),
+                              Color(0xFF0A4A25),
+                            ],
+                          ),
+                        ),
+                        child: CircleAvatar(
+                          radius: 40,
+                          backgroundColor: const Color(0xFF1A4F30),
+                          backgroundImage: _profileImageBytes != null
+                              ? MemoryImage(_profileImageBytes!)
+                              : null,
+                          child: _profileImageBytes != null
+                              ? null
+                              : Text(
+                                  _fullName.isNotEmpty
+                                      ? _fullName[0].toUpperCase()
+                                      : 'A',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
                         ),
                       ),
-                      child: CircleAvatar(
-                        radius: 40,
-                        backgroundColor: const Color(0xFF1A4F30),
-                        child: Text(
-                          _fullName.isNotEmpty
-                              ? _fullName[0].toUpperCase()
-                              : 'A',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w800,
+                      Positioned(
+                        right: 0,
+                        bottom: 2,
+                        child: Container(
+                          width: 26,
+                          height: 26,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF5C400),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2.2),
+                          ),
+                          child: const Icon(
+                            Icons.camera_alt_rounded,
+                            size: 13.5,
                             color: Colors.white,
                           ),
                         ),
                       ),
-                    ),
-                    Positioned(
-                      right: 2,
-                      bottom: 2,
-                      child: Container(
-                        width: 24,
-                        height: 24,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF0A4A25),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 2.2),
-                        ),
-                        child: const Icon(
-                          Icons.check_rounded,
-                          size: 13,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 12),
 
@@ -1127,7 +1283,9 @@ class _PersonalInformationSheet extends StatefulWidget {
     required this.email,
     required this.userId,
     required this.roleLabel,
+    required this.onPickImage,
     required this.onSave,
+    this.initialImageBytes,
   });
 
   final String fullName;
@@ -1135,10 +1293,16 @@ class _PersonalInformationSheet extends StatefulWidget {
   final String email;
   final String userId;
   final String roleLabel;
+  final Uint8List? initialImageBytes;
+  final Future<void> Function({
+    required bool hasPhoto,
+    required ValueChanged<Uint8List?> onPhotoChanged,
+  }) onPickImage;
   final void Function({
     required String fullName,
     required String mobile,
     required String email,
+    Uint8List? profileImageBytes,
   }) onSave;
 
   @override
@@ -1151,10 +1315,12 @@ class _PersonalInformationSheetState extends State<_PersonalInformationSheet> {
   late final TextEditingController _mobileController;
   late final TextEditingController _emailController;
   late final TextEditingController _userIdController;
+  Uint8List? _selectedImageBytes;
 
   @override
   void initState() {
     super.initState();
+    _selectedImageBytes = widget.initialImageBytes;
     _nameController = TextEditingController(text: widget.fullName);
     var localDigits = widget.mobile.replaceFirst('+94', '').trim();
     if (localDigits.isEmpty) {
@@ -1186,6 +1352,7 @@ class _PersonalInformationSheetState extends State<_PersonalInformationSheet> {
           ? widget.mobile
           : '+94 $updatedMobileDigits',
       email: updatedEmail.isEmpty ? widget.email : updatedEmail,
+      profileImageBytes: _selectedImageBytes,
     );
   }
 
@@ -1268,25 +1435,35 @@ class _PersonalInformationSheetState extends State<_PersonalInformationSheet> {
                           child: CircleAvatar(
                             radius: 42,
                             backgroundColor: const Color(0xFF1A4F30),
-                            child: Text(
-                              _nameController.text.isNotEmpty
-                                  ? _nameController.text[0].toUpperCase()
-                                  : 'A',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 30,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                              ),
-                            ),
+                            backgroundImage: _selectedImageBytes != null
+                                ? MemoryImage(_selectedImageBytes!)
+                                : null,
+                            child: _selectedImageBytes != null
+                                ? null
+                                : Text(
+                                    _nameController.text.isNotEmpty
+                                        ? _nameController.text[0].toUpperCase()
+                                        : 'A',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 30,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                    ),
+                                  ),
                           ),
                         ),
                         Positioned(
                           right: 0,
                           bottom: 2,
                           child: GestureDetector(
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                            },
+                            onTap: () => widget.onPickImage(
+                              hasPhoto: _selectedImageBytes != null,
+                              onPhotoChanged: (bytes) {
+                                if (mounted) {
+                                  setState(() => _selectedImageBytes = bytes);
+                                }
+                              },
+                            ),
                             child: Container(
                               width: 26,
                               height: 26,

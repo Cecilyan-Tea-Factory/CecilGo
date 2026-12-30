@@ -85,6 +85,113 @@ class _AdminReportsHistoryViewState extends State<AdminReportsHistoryView> {
   _ReportRange _selectedRange = _ReportRange.today;
   String _selectedVehicleCode = 'VC-105';
   bool _vehicleListExpanded = true;
+  DateTime _customStartDate = DateTime.now().subtract(const Duration(days: 3));
+  DateTime _customEndDate = DateTime.now();
+
+  static const List<String> _monthAbbr = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  int get _customRangeDays {
+    final start = DateTime(
+      _customStartDate.year,
+      _customStartDate.month,
+      _customStartDate.day,
+    );
+    final end = DateTime(
+      _customEndDate.year,
+      _customEndDate.month,
+      _customEndDate.day,
+    );
+    return (end.difference(start).inDays + 1).clamp(1, 365);
+  }
+
+  double get _effectiveMultiplier {
+    if (_selectedRange != _ReportRange.custom) {
+      return _selectedRange.multiplier;
+    }
+    final days = _customRangeDays;
+    return days == 1 ? 1.0 : days * 0.92;
+  }
+
+  String _formatDate(DateTime date) =>
+      '${_monthAbbr[date.month - 1]} ${date.day}, ${date.year}';
+
+  String get _activeRangeLabel => _selectedRange == _ReportRange.custom
+      ? '${_formatDate(_customStartDate)} – ${_formatDate(_customEndDate)}'
+      : _selectedRange.label;
+
+  Future<void> _pickCustomStartDate() async {
+    HapticFeedback.selectionClick();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _customStartDate,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2035),
+      helpText: 'Select Start Date',
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: Color(0xFF0A4A25),
+              onPrimary: Colors.white,
+              surface: Color(0xFFEEF6F0),
+              onSurface: Color(0xFF102418),
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _customStartDate = picked;
+        if (_customEndDate.isBefore(picked)) {
+          _customEndDate = picked;
+        }
+      });
+    }
+  }
+
+  Future<void> _pickCustomEndDate() async {
+    HapticFeedback.selectionClick();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _customEndDate.isBefore(_customStartDate)
+          ? _customStartDate
+          : _customEndDate,
+      firstDate: _customStartDate,
+      lastDate: DateTime(2035),
+      helpText: 'Select End Date',
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: Color(0xFF0A4A25),
+              onPrimary: Colors.white,
+              surface: Color(0xFFEEF6F0),
+              onSurface: Color(0xFF102418),
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+    if (picked != null && mounted) {
+      setState(() => _customEndDate = picked);
+    }
+  }
 
   static const List<_TimelineEvent> _todayEvents = [
     _TimelineEvent(
@@ -197,7 +304,7 @@ class _AdminReportsHistoryViewState extends State<AdminReportsHistoryView> {
       ..showSnackBar(
         SnackBar(
           content: Text(
-            'Exporting "${_selectedRange.label}" fleet report as CSV...',
+            'Exporting "$_activeRangeLabel" fleet report as CSV...',
             style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600),
           ),
           backgroundColor: const Color(0xFF0A4A25),
@@ -208,15 +315,217 @@ class _AdminReportsHistoryViewState extends State<AdminReportsHistoryView> {
 
   void _handleShareFuelReport(_FuelVehicleReport vehicle) {
     HapticFeedback.selectionClick();
-    final distance = (vehicle.baseDistanceKm * _selectedRange.multiplier).round();
-    final fuel = vehicle.baseFuelLitres * _selectedRange.multiplier;
+    final distance = (vehicle.baseDistanceKm * _effectiveMultiplier).round();
+    final fuel = vehicle.baseFuelLitres * _effectiveMultiplier;
     final avg = (distance / fuel).toStringAsFixed(2);
+    final summaryText =
+        'CecilGo Fuel Report (${vehicle.code} - ${vehicle.fullType})\n'
+        'Period: $_activeRangeLabel\n'
+        'Distance: $distance km | Fuel: ${fuel.toStringAsFixed(2)} L | Avg: $avg km/L (${vehicle.targetPercent}% Target)';
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFFEEF6F0),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFB5C4BA),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Share Fuel Report',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF0A4A25),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0xFFDCEADF)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: vehicle.dotColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 7),
+                          Text(
+                            '${vehicle.code} • ${vehicle.fullType}',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF13261B),
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            _activeRangeLabel,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF5D6A62),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '$distance km  ÷  ${fuel.toStringAsFixed(2)} L  =  $avg km/L',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF0E4722),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'SHARE VIA',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
+                    color: const Color(0xFF5D6A62),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 14,
+                  runSpacing: 14,
+                  alignment: WrapAlignment.spaceBetween,
+                  children: [
+                    _SharePlatformTile(
+                      label: 'WhatsApp',
+                      icon: Icons.chat_rounded,
+                      color: const Color(0xFF25D366),
+                      onTap: () => _completeShare(
+                        sheetContext,
+                        'WhatsApp',
+                        summaryText,
+                      ),
+                    ),
+                    _SharePlatformTile(
+                      label: 'Telegram',
+                      icon: Icons.send_rounded,
+                      color: const Color(0xFF229ED9),
+                      onTap: () => _completeShare(
+                        sheetContext,
+                        'Telegram',
+                        summaryText,
+                      ),
+                    ),
+                    _SharePlatformTile(
+                      label: 'Facebook',
+                      icon: Icons.public_rounded,
+                      color: const Color(0xFF1877F2),
+                      onTap: () => _completeShare(
+                        sheetContext,
+                        'Facebook',
+                        summaryText,
+                      ),
+                    ),
+                    _SharePlatformTile(
+                      label: 'LinkedIn',
+                      icon: Icons.work_outline_rounded,
+                      color: const Color(0xFF0A66C2),
+                      onTap: () => _completeShare(
+                        sheetContext,
+                        'LinkedIn',
+                        summaryText,
+                      ),
+                    ),
+                    _SharePlatformTile(
+                      label: 'Email',
+                      icon: Icons.mail_outline_rounded,
+                      color: const Color(0xFF0A4A25),
+                      onTap: () => _completeShare(
+                        sheetContext,
+                        'Email',
+                        summaryText,
+                      ),
+                    ),
+                    _SharePlatformTile(
+                      label: 'SMS',
+                      icon: Icons.sms_outlined,
+                      color: const Color(0xFFD98218),
+                      onTap: () => _completeShare(
+                        sheetContext,
+                        'SMS',
+                        summaryText,
+                      ),
+                    ),
+                    _SharePlatformTile(
+                      label: 'Copy Text',
+                      icon: Icons.copy_rounded,
+                      color: const Color(0xFF47544D),
+                      onTap: () => _completeShare(
+                        sheetContext,
+                        'Clipboard',
+                        summaryText,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _completeShare(
+    BuildContext sheetContext,
+    String platform,
+    String summaryText,
+  ) async {
+    HapticFeedback.mediumImpact();
+    await Clipboard.setData(ClipboardData(text: summaryText));
+    if (!sheetContext.mounted) return;
+    Navigator.of(sheetContext).pop();
+    if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
         SnackBar(
           content: Text(
-            'Shared ${vehicle.code} fuel summary ($distance km • $avg km/L).',
+            platform == 'Clipboard'
+                ? 'Fuel report summary copied to clipboard.'
+                : 'Fuel report ready to share via $platform (summary copied).',
             style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600),
           ),
           backgroundColor: const Color(0xFF0A4A25),
@@ -270,7 +579,10 @@ class _AdminReportsHistoryViewState extends State<AdminReportsHistoryView> {
                     selected: _selectedRange == range,
                     showCheckIcon: range == _ReportRange.today,
                     showCalendarIcon: range == _ReportRange.custom,
-                    onTap: () => setState(() => _selectedRange = range),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _selectedRange = range);
+                    },
                   ),
                   if (range != _ReportRange.values.last)
                     const SizedBox(width: 8),
@@ -278,6 +590,87 @@ class _AdminReportsHistoryViewState extends State<AdminReportsHistoryView> {
               ],
             ),
           ),
+          if (_selectedRange == _ReportRange.custom) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0xFFDCEADF)),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x0D0A3B1E),
+                    blurRadius: 10,
+                    offset: Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.date_range_rounded,
+                        size: 14,
+                        color: Color(0xFF0A4A25),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'CUSTOM DATE RANGE',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 10.2,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.5,
+                          color: const Color(0xFF0A4A25),
+                        ),
+                      ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE7F3EB),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '$_customRangeDays ${_customRangeDays == 1 ? 'day' : 'days'}',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 10.2,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF0E4722),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _CustomDateButton(
+                          label: 'START DATE',
+                          value: _formatDate(_customStartDate),
+                          onTap: _pickCustomStartDate,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _CustomDateButton(
+                          label: 'END DATE',
+                          value: _formatDate(_customEndDate),
+                          onTap: _pickCustomEndDate,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
 
           // 3. Export CSV Pill Button (Right-aligned)
@@ -369,9 +762,9 @@ class _AdminReportsHistoryViewState extends State<AdminReportsHistoryView> {
 
   Widget _buildFuelConsumptionCard() {
     final selected = _selectedVehicle;
-    final distanceKm = (selected.baseDistanceKm * _selectedRange.multiplier)
+    final distanceKm = (selected.baseDistanceKm * _effectiveMultiplier)
         .round();
-    final fuelLitres = selected.baseFuelLitres * _selectedRange.multiplier;
+    final fuelLitres = selected.baseFuelLitres * _effectiveMultiplier;
     final avgMileage = distanceKm / fuelLitres;
 
     return Container(
@@ -1095,5 +1488,131 @@ class _FuelDonutPainter extends CustomPainter {
     return oldDelegate.cruiseShare != cruiseShare ||
         oldDelegate.hillShare != hillShare ||
         oldDelegate.idleShare != idleShare;
+  }
+}
+
+class _CustomDateButton extends StatelessWidget {
+  const _CustomDateButton({
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 9.8,
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFF6B7B72),
+            letterSpacing: 0.4,
+          ),
+        ),
+        const SizedBox(height: 5),
+        Material(
+          color: const Color(0xFFF6FAF7),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: const BorderSide(color: Color(0xFFD6E7DC)),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.calendar_today_outlined,
+                    size: 14,
+                    color: Color(0xFF0A4A25),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF13261B),
+                      ),
+                    ),
+                  ),
+                  const Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 16,
+                    color: Color(0xFF5D6A62),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SharePlatformTile extends StatelessWidget {
+  const _SharePlatformTile({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: SizedBox(
+        width: 68,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: color.withValues(alpha: 0.35)),
+                ),
+                child: Icon(icon, size: 22, color: color),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF1A2920),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
