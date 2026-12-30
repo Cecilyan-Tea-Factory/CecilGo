@@ -34,6 +34,7 @@ node_modules/
 .dart_tool/
 .flutter-plugins
 .flutter-plugins-dependencies
+.packages
 .pub-cache/
 .pub/
 .widget_preview/
@@ -43,7 +44,7 @@ node_modules/
 **/*.g.dart
 **/*.freezed.dart
 
-# Android & iOS generated files
+# Android, iOS, macOS, Windows & Linux generated files
 .gradle/
 local.properties
 **/ios/Pods/
@@ -52,9 +53,14 @@ local.properties
 **/ios/Flutter/Generated.xcconfig
 **/ios/Flutter/flutter_export_environment.sh
 **/macos/Flutter/ephemeral/
+**/windows/flutter/ephemeral/
+**/linux/flutter/ephemeral/
 DerivedData/
 *.xcuserstate
 **/xcuserdata/
+
+# Exported reports & temporary files
+cecilgo_report_*.csv
 
 # Logs, caches & temporary files
 *.log
