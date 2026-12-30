@@ -1651,55 +1651,7 @@ class _AdminVehicleManagementViewState
             ],
           ),
 
-          // Collapsible "Log Fuel Fill" Section (available on every vehicle card)
-          const SizedBox(height: 14),
-          InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: () {
-              HapticFeedback.selectionClick();
-              setState(
-                () => vehicle.isFuelExpanded = !vehicle.isFuelExpanded,
-              );
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.local_gas_station_outlined,
-                    size: 18,
-                    color: Color(0xFF1A6B38),
-                  ),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: Text(
-                      'Log Fuel Fill',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 13.2,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFF14241B),
-                      ),
-                    ),
-                  ),
-                  Container(
-                    width: 24,
-                    height: 24,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFF1F5F2),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      vehicle.isFuelExpanded
-                          ? Icons.keyboard_arrow_up_rounded
-                          : Icons.keyboard_arrow_down_rounded,
-                      size: 18,
-                      color: const Color(0xFF56685E),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+          // Collapsible "Log Fuel Fill" Section (shown starting from "Log Fuel Fill" when vehicle card is clicked)
           AnimatedSize(
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
@@ -1708,6 +1660,52 @@ class _AdminVehicleManagementViewState
                 ? Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      const SizedBox(height: 14),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(
+                            () => vehicle.isFuelExpanded = false,
+                          );
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.local_gas_station_outlined,
+                                size: 18,
+                                color: Color(0xFF1A6B38),
+                              ),
+                              const SizedBox(width: 7),
+                              Expanded(
+                                child: Text(
+                                  'Log Fuel Fill',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 13.2,
+                                    fontWeight: FontWeight.w700,
+                                    color: const Color(0xFF14241B),
+                                  ),
+                                ),
+                              ),
+                              Container(
+                                width: 24,
+                                height: 24,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFF1F5F2),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.keyboard_arrow_up_rounded,
+                                  size: 18,
+                                  color: Color(0xFF56685E),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 10),
 
               // Fuel Fill Form Container
