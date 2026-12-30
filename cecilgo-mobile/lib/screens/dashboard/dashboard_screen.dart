@@ -9,6 +9,7 @@ import '../../theme/cecilgo_colors.dart';
 import '../../theme/cecilgo_routes.dart';
 import '../../widgets/cecilgo_logo_mark_welcomescreen.dart';
 import '../../widgets/dashboard/admin_location_map_view.dart';
+import '../../widgets/dashboard/admin_notification_bell_button.dart';
 import '../../widgets/dashboard/admin_profile_view.dart';
 import '../../widgets/dashboard/admin_reports_history_view.dart';
 import '../../widgets/dashboard/admin_vehicle_management_view.dart';
@@ -195,6 +196,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       letterSpacing: -0.4,
                     ),
                   ),
+                  const Spacer(),
+                  const AdminNotificationBellButton(),
                 ],
               ),
             ),

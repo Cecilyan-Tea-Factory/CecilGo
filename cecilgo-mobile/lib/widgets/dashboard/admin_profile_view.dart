@@ -8,6 +8,7 @@ import '../../models/auth_models.dart';
 import '../../theme/cecilgo_routes.dart';
 import '../../utils/profile_image_picker.dart';
 import '../cecilgo_logo_mark_welcomescreen.dart';
+import 'admin_notification_bell_button.dart';
 
 /// Admin Profile & Preferences screen matching the CecilGo identity card,
 /// grouped Account / Preferences / Support option cards, and Logout pill.
@@ -767,6 +768,8 @@ class _AdminProfileViewState extends State<AdminProfileView> {
                     letterSpacing: -0.4,
                   ),
                 ),
+                const Spacer(),
+                const AdminNotificationBellButton(),
               ],
             ),
           ),
