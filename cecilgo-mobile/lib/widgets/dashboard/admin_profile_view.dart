@@ -48,6 +48,106 @@ class _AdminProfileViewState extends State<AdminProfileView> {
 
   String get _displayEmail => _email;
 
+  void _showAboutCecilGoSheet() {
+    HapticFeedback.selectionClick();
+    CecilGoRoutes.showBlurredSheet<void>(
+      context,
+      barrierLabel: 'About CecilGo',
+      builder: (sheetContext) {
+        final bottomSafe = MediaQuery.paddingOf(sheetContext).bottom;
+        return Material(
+          color: Colors.transparent,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Container(
+              width: double.infinity,
+              decoration: const BoxDecoration(
+                color: Color(0xFFE7F3EB),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Color(0x33071F11),
+                    blurRadius: 28,
+                    offset: Offset(0, -6),
+                  ),
+                ],
+              ),
+              child: SingleChildScrollView(
+                physics: const ClampingScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(24, 14, 24, 34 + bottomSafe),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Centered horizontal grabber handle
+                    Center(
+                      child: Container(
+                        width: 140,
+                        height: 3.5,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF9EA8A1),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+
+                    // "About" in muted sage green
+                    Text(
+                      'About',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 29,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF6F9981),
+                        height: 1.05,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+
+                    // "Cecil" (evergreen) + "Go" (gold)
+                    Text.rich(
+                      TextSpan(
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 39,
+                          fontWeight: FontWeight.w800,
+                          height: 1.05,
+                          letterSpacing: -1.0,
+                        ),
+                        children: const [
+                          TextSpan(
+                            text: 'Cecil',
+                            style: TextStyle(color: Color(0xFF053B1D)),
+                          ),
+                          TextSpan(
+                            text: 'Go',
+                            style: TextStyle(color: Color(0xFFF2B400)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+
+                    // Project Description Paragraph
+                    Text(
+                      'CecilGo is a real-time vehicle location tracking and monitoring system developed for Cecilyan Tea Factory, Sri Lanka. It is designed to help management efficiently monitor and manage the factory\'s vehicle fleet through GPS-based tracking, route monitoring, and operational activity tracking. The system provides visibility into vehicle movements, helps identify route deviations, excessive idling, unauthorized trips, and GPS connectivity issues, while offering access to vehicle location history and activity reports. CecilGo aims to improve fleet visibility, operational efficiency, and vehicle monitoring through a simple and user-friendly mobile experience.',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w500,
+                        color: const Color(0xFF283A30),
+                        height: 1.52,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   void _showPersonalInformationSheet() {
     HapticFeedback.selectionClick();
     CecilGoRoutes.showBlurredSheet<void>(
@@ -511,11 +611,7 @@ class _AdminProfileViewState extends State<AdminProfileView> {
               _MenuRowTile(
                 icon: Icons.info_outline_rounded,
                 label: 'About CecilGo',
-                onTap: () => _showInfoSheet('About CecilGo', [
-                  (label: 'Application', value: 'CecilGo Fleet Monitor'),
-                  (label: 'Version', value: '1.0.0 (IS5109)'),
-                  (label: 'Partner', value: 'Cecilyan Tea Factory'),
-                ]),
+                onTap: _showAboutCecilGoSheet,
               ),
               const _TileDivider(),
               _MenuRowTile(

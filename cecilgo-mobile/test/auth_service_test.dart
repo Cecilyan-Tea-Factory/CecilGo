@@ -722,6 +722,16 @@ void main() {
         await tester.tap(find.text('Save Changes'));
         await tester.pumpAndSettle();
         expect(find.text('Dumindu Samarakoon'), findsOneWidget);
+
+        // Tap About CecilGo -> opens mint popup with About CecilGo heading and description
+        await tester.ensureVisible(find.text('About CecilGo'));
+        await tester.tap(find.text('About CecilGo'));
+        await tester.pumpAndSettle();
+        expect(find.text('About'), findsOneWidget);
+        expect(
+          find.textContaining('real-time vehicle location tracking'),
+          findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
       },
     );
