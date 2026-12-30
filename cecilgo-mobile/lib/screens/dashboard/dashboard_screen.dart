@@ -8,6 +8,7 @@ import '../../services/auth_service.dart';
 import '../../theme/cecilgo_colors.dart';
 import '../../theme/cecilgo_routes.dart';
 import '../../widgets/dashboard/admin_location_map_view.dart';
+import '../../widgets/dashboard/admin_profile_view.dart';
 import '../../widgets/dashboard/admin_reports_history_view.dart';
 import '../../widgets/dashboard/admin_vehicle_management_view.dart';
 import '../../widgets/dashboard/cecilgo_floating_bottom_bar.dart';
@@ -1114,9 +1115,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // TAB 5: PROFILE & SESSION SETTINGS
+  // TAB 5: PROFILE & SESSION SETTINGS / ADMIN PROFILE
   // ---------------------------------------------------------------------------
   Widget _buildProfileTab() {
+    if (_isAdmin) {
+      return AdminProfileView(
+        user: widget.user,
+        isLoggingOut: _isLoggingOut,
+        onLogout: _handleLogout,
+      );
+    }
+
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(
         parent: AlwaysScrollableScrollPhysics(),

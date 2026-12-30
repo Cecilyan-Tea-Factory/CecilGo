@@ -643,5 +643,51 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'Admin Profile screen renders identity card, sections, idling alert control, and Logout button',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: DashboardScreen(
+              initialTab: CecilGoNavTab.profile,
+              user: CecilGoUser(
+                id: 'u-admin',
+                userId: 'ADM-01',
+                fullName: 'Dumindu Rajapaksha',
+                mobile: '+94 771234567',
+                role: 'admin',
+                isActive: true,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Profile'), findsNWidgets(2));
+        expect(find.text('Dumindu Rajapaksha'), findsOneWidget);
+        expect(find.text('ADMIN'), findsOneWidget);
+        expect(find.text('Cecilyan Natural Tea Estates PLC'), findsOneWidget);
+        expect(find.text('Personal Information'), findsOneWidget);
+        expect(find.text('Privacy & Security'), findsOneWidget);
+        expect(find.text('Notifications'), findsOneWidget);
+        expect(find.text('Idling Alert'), findsOneWidget);
+        expect(find.text('20 min'), findsOneWidget);
+        expect(find.text('About CecilGo'), findsOneWidget);
+        expect(find.text('Language'), findsOneWidget);
+        expect(find.text('Logout'), findsOneWidget);
+
+        // Tap Idling Alert pill -> cycles 20 min -> 30 min
+        await tester.ensureVisible(find.text('20 min'));
+        await tester.tap(find.text('20 min'));
+        await tester.pumpAndSettle();
+        expect(find.text('30 min'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }
