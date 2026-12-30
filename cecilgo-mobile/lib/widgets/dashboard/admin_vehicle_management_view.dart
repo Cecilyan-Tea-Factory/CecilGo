@@ -178,7 +178,7 @@ class _AdminVehicleManagementViewState
         status: _VehicleFilterStatus.active,
         driverName: 'Ruwan J.',
         icon: Icons.local_shipping_outlined,
-        isFuelExpanded: true,
+        isFuelExpanded: false,
         recentFuelEntries: [
           const _FuelLogEntry(
             litres: 42.0,
@@ -1457,23 +1457,31 @@ class _AdminVehicleManagementViewState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Top Vehicle Header Row
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFEAF5EC),
-                  shape: BoxShape.circle,
+          // Top Vehicle Header Row (tap to expand/collapse Log Fuel Fill)
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              setState(
+                () => vehicle.isFuelExpanded = !vehicle.isFuelExpanded,
+              );
+            },
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFEAF5EC),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    vehicle.icon,
+                    color: const Color(0xFF0E4722),
+                    size: 23,
+                  ),
                 ),
-                child: Icon(
-                  vehicle.icon,
-                  color: const Color(0xFF0E4722),
-                  size: 23,
-                ),
-              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -1546,6 +1554,7 @@ class _AdminVehicleManagementViewState
                 ),
               ),
             ],
+            ),
           ),
           const SizedBox(height: 14),
 
@@ -1642,58 +1651,64 @@ class _AdminVehicleManagementViewState
             ],
           ),
 
-          // Collapsible "Log Fuel Fill" Section
-          if (vehicle.isFuelExpanded || vehicle.plate == 'WP-2081') ...[
-            const SizedBox(height: 14),
-            InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () {
-                HapticFeedback.selectionClick();
-                setState(
-                  () => vehicle.isFuelExpanded = !vehicle.isFuelExpanded,
-                );
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.local_gas_station_outlined,
+          // Collapsible "Log Fuel Fill" Section (available on every vehicle card)
+          const SizedBox(height: 14),
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              setState(
+                () => vehicle.isFuelExpanded = !vehicle.isFuelExpanded,
+              );
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.local_gas_station_outlined,
+                    size: 18,
+                    color: Color(0xFF1A6B38),
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      'Log Fuel Fill',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13.2,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF14241B),
+                      ),
+                    ),
+                  ),
+                  Container(
+                    width: 24,
+                    height: 24,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFF1F5F2),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      vehicle.isFuelExpanded
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
                       size: 18,
-                      color: Color(0xFF1A6B38),
+                      color: const Color(0xFF56685E),
                     ),
-                    const SizedBox(width: 7),
-                    Expanded(
-                      child: Text(
-                        'Log Fuel Fill',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 13.2,
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF14241B),
-                        ),
-                      ),
-                    ),
-                    Container(
-                      width: 24,
-                      height: 24,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFF1F5F2),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        vehicle.isFuelExpanded
-                            ? Icons.keyboard_arrow_up_rounded
-                            : Icons.keyboard_arrow_down_rounded,
-                        size: 18,
-                        color: const Color(0xFF56685E),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-            if (vehicle.isFuelExpanded) ...[
-              const SizedBox(height: 10),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: vehicle.isFuelExpanded
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 10),
 
               // Fuel Fill Form Container
               Container(
@@ -1884,8 +1899,10 @@ class _AdminVehicleManagementViewState
                   ],
                 ),
               ),
-            ],
-          ],
+                    ],
+                  )
+                : const SizedBox.shrink(),
+          ),
         ],
       ),
     );

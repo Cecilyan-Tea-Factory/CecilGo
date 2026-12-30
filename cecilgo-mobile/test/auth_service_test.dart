@@ -578,7 +578,15 @@ void main() {
         expect(find.text('Management'), findsNWidgets(2));
         expect(find.text('WP-2081'), findsOneWidget);
         expect(find.text('Cargo Truck'), findsOneWidget);
-        expect(find.text('Log Fuel Fill'), findsOneWidget);
+        expect(find.text('Log Fuel Fill'), findsNWidgets(2));
+
+        // Fuel entry form is collapsed by default until a vehicle is clicked
+        expect(find.text('Recent Entries (Auto-fill)'), findsNothing);
+        expect(find.text('Save Fuel Record'), findsNothing);
+
+        // Tap WP-2081 -> expands its Log Fuel Fill section
+        await tester.tap(find.text('WP-2081'));
+        await tester.pumpAndSettle();
         expect(find.text('Recent Entries (Auto-fill)'), findsOneWidget);
         expect(find.text('Save Fuel Record'), findsOneWidget);
 
