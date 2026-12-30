@@ -61,26 +61,48 @@ class _ManagedVehicle {
   bool isFuelExpanded;
 }
 
+enum _UserFilterStatus {
+  all('All'),
+  pending('Pending'),
+  manager('Manager');
+
+  const _UserFilterStatus(this.label);
+  final String label;
+}
+
+enum _UserApprovalState { pending, verified, admin, rejected }
+
 class _ManagedUser {
-  const _ManagedUser({
+  _ManagedUser({
     required this.name,
     required this.userId,
     required this.roleLabel,
     required this.mobile,
-    required this.isActive,
+    required this.email,
+    required this.state,
+    required this.avatarBg,
+    this.showAuditLog = false,
   });
 
   final String name;
   final String userId;
   final String roleLabel;
   final String mobile;
-  final bool isActive;
+  final String email;
+  _UserApprovalState state;
+  final Color avatarBg;
+  final bool showAuditLog;
 }
 
 /// Admin Management Screen (Vehicle & User toggle, status filter pills,
-/// expandable "Log Fuel Fill" card, and floating '+' action button).
+/// expandable "Log Fuel Fill" card, user approval cards, and floating action button).
 class AdminVehicleManagementView extends StatefulWidget {
-  const AdminVehicleManagementView({super.key});
+  const AdminVehicleManagementView({
+    super.key,
+    this.initialUserTab = false,
+  });
+
+  final bool initialUserTab;
 
   @override
   State<AdminVehicleManagementView> createState() =>
@@ -92,14 +114,16 @@ class _AdminVehicleManagementViewState
   final TextEditingController _searchController = TextEditingController();
   final Map<String, TextEditingController> _fuelControllers = {};
 
-  _ManagementSegment _segment = _ManagementSegment.vehicle;
+  late _ManagementSegment _segment;
   _VehicleFilterStatus _selectedFilter = _VehicleFilterStatus.active;
+  _UserFilterStatus _selectedUserFilter = _UserFilterStatus.all;
   String _searchQuery = '';
 
   final String _selectedDate = 'Oct 24, 2024';
   final String _selectedTime = '08:30 AM';
 
   late final List<_ManagedVehicle> _vehicles;
+  late final List<_ManagedUser> _users;
 
   static const List<String> _availableDrivers = [
     'Ruwan J.',
@@ -109,33 +133,42 @@ class _AdminVehicleManagementViewState
     'Chamara D.',
   ];
 
-  static const List<_ManagedUser> _sampleUsers = [
-    _ManagedUser(
-      name: 'Ruwan Jayasinghe',
-      userId: 'MGR-40',
-      roleLabel: 'Manager',
-      mobile: '+94 77 302 6618',
-      isActive: true,
-    ),
-    _ManagedUser(
-      name: 'Nimal Bandara',
-      userId: 'MGR-41',
-      roleLabel: 'Manager',
-      mobile: '+94 77 412 8890',
-      isActive: true,
-    ),
-    _ManagedUser(
-      name: 'Saman Kumara',
-      userId: 'VWR-12',
-      roleLabel: 'Viewer',
-      mobile: '+94 71 884 2201',
-      isActive: true,
-    ),
-  ];
-
   @override
   void initState() {
     super.initState();
+    _segment = widget.initialUserTab
+        ? _ManagementSegment.user
+        : _ManagementSegment.vehicle;
+    _users = [
+      _ManagedUser(
+        name: 'Saman Kumar',
+        userId: 'MGR-42',
+        roleLabel: 'Manager',
+        mobile: '+94 77 123 8940',
+        email: 'saman.k@cecilgo.lk',
+        state: _UserApprovalState.pending,
+        avatarBg: const Color(0xFF4F6B54),
+      ),
+      _ManagedUser(
+        name: 'Ruwan Jayasinghe',
+        userId: 'DRV-18',
+        roleLabel: 'Driver',
+        mobile: '+94 71 884 9201',
+        email: '',
+        state: _UserApprovalState.verified,
+        avatarBg: const Color(0xFF285543),
+      ),
+      _ManagedUser(
+        name: 'Dumindu Patabandi',
+        userId: 'ADM-02',
+        roleLabel: 'Admin',
+        mobile: '+94 77 908 1122',
+        email: 'duminda.r@cecilgo.lk',
+        state: _UserApprovalState.admin,
+        avatarBg: const Color(0xFF1E4432),
+        showAuditLog: true,
+      ),
+    ];
     _vehicles = [
       _ManagedVehicle(
         plate: 'WP-2081',
@@ -235,14 +268,162 @@ class _AdminVehicleManagementViewState
     }).toList();
   }
 
+  String _userDisplayCountFor(_UserFilterStatus status) {
+    final pendingCount =
+        _users.where((u) => u.state == _UserApprovalState.pending).length;
+    return switch (status) {
+      _UserFilterStatus.all => '43',
+      _UserFilterStatus.pending => pendingCount.toString().padLeft(2, '0'),
+      _UserFilterStatus.manager => '12',
+    };
+  }
+
   List<_ManagedUser> get _filteredUsers {
-    if (_searchQuery.trim().isEmpty) return _sampleUsers;
-    final q = _searchQuery.trim().toLowerCase();
-    return _sampleUsers.where((u) {
-      return u.name.toLowerCase().contains(q) ||
-          u.userId.toLowerCase().contains(q) ||
-          u.roleLabel.toLowerCase().contains(q);
+    return _users.where((u) {
+      if (u.state == _UserApprovalState.rejected) return false;
+      if (_selectedUserFilter == _UserFilterStatus.pending &&
+          u.state != _UserApprovalState.pending) {
+        return false;
+      }
+      if (_selectedUserFilter == _UserFilterStatus.manager &&
+          u.roleLabel.toLowerCase() != 'manager') {
+        return false;
+      }
+      if (_searchQuery.trim().isNotEmpty) {
+        final q = _searchQuery.trim().toLowerCase();
+        return u.name.toLowerCase().contains(q) ||
+            u.userId.toLowerCase().contains(q) ||
+            u.roleLabel.toLowerCase().contains(q) ||
+            u.email.toLowerCase().contains(q) ||
+            u.mobile.toLowerCase().contains(q);
+      }
+      return true;
     }).toList();
+  }
+
+  void _approveUser(_ManagedUser user) {
+    HapticFeedback.mediumImpact();
+    setState(() => user.state = _UserApprovalState.verified);
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Approved ${user.name} (${user.roleLabel}).',
+            style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600),
+          ),
+          backgroundColor: const Color(0xFF0A4A25),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  void _rejectUser(_ManagedUser user) {
+    HapticFeedback.lightImpact();
+    setState(() => user.state = _UserApprovalState.rejected);
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Rejected approval request for ${user.name}.',
+            style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600),
+          ),
+          backgroundColor: const Color(0xFFB42318),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  void _showAuditLogSheet(_ManagedUser user) {
+    HapticFeedback.selectionClick();
+    CecilGoRoutes.showBlurredSheet<void>(
+      context,
+      barrierLabel: 'Audit Log',
+      builder: (sheetContext) {
+        return Material(
+          color: Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(22, 12, 22, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFCAD7CF),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Audit Log — ${user.name}',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: const Color(0xFF0E2919),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _buildAuditRow('Approved vehicle WP-2081 fuel log', 'Today, 08:40 AM'),
+                  const SizedBox(height: 8),
+                  _buildAuditRow('Updated driver shift for EP-1210', 'Yesterday, 04:15 PM'),
+                  const SizedBox(height: 8),
+                  _buildAuditRow('Signed in via Admin Console', 'Oct 23, 07:55 AM'),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildAuditRow(String action, String time) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF4F9F6),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE0ECE4)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.history_rounded, size: 18, color: Color(0xFF0E4722)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  action,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF102418),
+                  ),
+                ),
+                Text(
+                  time,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11.2,
+                    fontWeight: FontWeight.w500,
+                    color: const Color(0xFF6B7B72),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   void _saveFuelRecord(_ManagedVehicle vehicle) {
@@ -605,102 +786,62 @@ class _AdminVehicleManagementViewState
                       ),
               ),
             ] else ...[
-              // User Management Tab Content
-              Expanded(
-                child: ListView.separated(
-                  physics: const BouncingScrollPhysics(
-                    parent: AlwaysScrollableScrollPhysics(),
+              // User Filter Pills Row: All (43) | • Pending (01) | Manager (12)
+              SizedBox(
+                height: 38,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      for (final filter in _UserFilterStatus.values) ...[
+                        _UserFilterChip(
+                          label: filter.label,
+                          countText: _userDisplayCountFor(filter),
+                          selected: _selectedUserFilter == filter,
+                          isPendingStyle: filter == _UserFilterStatus.pending,
+                          onTap: () =>
+                              setState(() => _selectedUserFilter = filter),
+                        ),
+                        if (filter != _UserFilterStatus.values.last)
+                          const SizedBox(width: 8),
+                      ],
+                    ],
                   ),
-                  padding: const EdgeInsets.fromLTRB(14, 2, 14, 120),
-                  itemCount: users.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
-                    final user = users[index];
-                    return Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFE0ECE4)),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x0B0E3B20),
-                            blurRadius: 12,
-                            offset: Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 22,
-                            backgroundColor: const Color(0xFFE9F5EC),
-                            child: Text(
-                              user.name[0],
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                                color: const Color(0xFF0E4722),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  user.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: const Color(0xFF122319),
-                                  ),
-                                ),
-                                Text(
-                                  '${user.userId}  •  ${user.mobile}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                    color: const Color(0xFF56685E),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFE7F5EA),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              user.roleLabel,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: const Color(0xFF177A3B),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
                 ),
+              ),
+              const SizedBox(height: 14),
+
+              // User Management Approval & Profile Cards List
+              Expanded(
+                child: users.isEmpty
+                    ? Center(
+                        child: Text(
+                          'No users match your filter.',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF56685E),
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        physics: const BouncingScrollPhysics(
+                          parent: AlwaysScrollableScrollPhysics(),
+                        ),
+                        padding: const EdgeInsets.fromLTRB(12, 2, 12, 120),
+                        itemCount: users.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 12),
+                        itemBuilder: (context, index) {
+                          return _buildUserCard(users[index]);
+                        },
+                      ),
               ),
             ],
           ],
         ),
 
-        // 6. Floating Dark Green '+' Button above Bottom Navigation Bar
+        // 6. Floating Dark Green Action Button (+ for Vehicle, Person+ for User)
         Positioned(
           right: 18,
           bottom: 92,
@@ -716,13 +857,15 @@ class _AdminVehicleManagementViewState
               child: InkWell(
                 customBorder: const CircleBorder(),
                 onTap: _showAddVehicleDialog,
-                child: const SizedBox(
+                child: SizedBox(
                   width: 54,
                   height: 54,
                   child: Icon(
-                    Icons.add_rounded,
+                    _segment == _ManagementSegment.vehicle
+                        ? Icons.add_rounded
+                        : Icons.person_add_alt_1_outlined,
                     color: Colors.white,
-                    size: 28,
+                    size: 26,
                   ),
                 ),
               ),
@@ -730,6 +873,346 @@ class _AdminVehicleManagementViewState
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildUserCard(_ManagedUser user) {
+    final isPending = user.state == _UserApprovalState.pending;
+    final isAdminUser = user.state == _UserApprovalState.admin;
+
+    final badgeBg = isPending ? const Color(0xFFFEF5DC) : const Color(0xFFE8F6EC);
+    final badgeFg = isPending ? const Color(0xFF9E6600) : const Color(0xFF177B3C);
+    final badgeBorder =
+        isPending ? const Color(0xFFF0D48A) : const Color(0xFFC5E7CE);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE3ECE6)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x100E3B20),
+            blurRadius: 16,
+            offset: Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Top row: Avatar with corner status badge | Name + Role | Status Pill
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  CircleAvatar(
+                    radius: 23,
+                    backgroundColor: user.avatarBg,
+                    child: Text(
+                      user.name[0].toUpperCase(),
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    right: -2,
+                    bottom: -2,
+                    child: Container(
+                      width: 18,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        color: isPending
+                            ? const Color(0xFFF4B740)
+                            : const Color(0xFF167B3C),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 1.8),
+                      ),
+                      child: Icon(
+                        isPending ? Icons.schedule_rounded : Icons.check_rounded,
+                        size: 10.5,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            user.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 14.8,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF122319),
+                            ),
+                          ),
+                        ),
+                        if (!isPending) ...[
+                          const SizedBox(width: 5),
+                          const Icon(
+                            Icons.verified_rounded,
+                            size: 16,
+                            color: Color(0xFF177B3C),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 2.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE9F4EC),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        user.roleLabel,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF1A6B38),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 9,
+                  vertical: 4.5,
+                ),
+                decoration: BoxDecoration(
+                  color: badgeBg,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: badgeBorder, width: 1.0),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (isPending) ...[
+                      Icon(Icons.schedule_rounded, size: 12, color: badgeFg),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Pending Approval',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: badgeFg,
+                        ),
+                      ),
+                    ] else if (isAdminUser) ...[
+                      Icon(Icons.shield_outlined, size: 12, color: badgeFg),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Admin',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: badgeFg,
+                        ),
+                      ),
+                    ] else ...[
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: badgeFg,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        'Verified',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: badgeFg,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 11),
+
+          // Contact / Audit Log row
+          if (user.showAuditLog) ...[
+            Row(
+              children: [
+                const Icon(
+                  Icons.alternate_email_rounded,
+                  size: 14,
+                  color: Color(0xFF4F6458),
+                ),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    user.email,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11.8,
+                      fontWeight: FontWeight.w500,
+                      color: const Color(0xFF5A6860),
+                    ),
+                  ),
+                ),
+                InkWell(
+                  onTap: () => _showAuditLogSheet(user),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 2,
+                    ),
+                    child: Text(
+                      'Audit Log >',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11.8,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF0E4722),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ] else ...[
+            Wrap(
+              spacing: 14,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.phone_outlined,
+                      size: 14,
+                      color: Color(0xFF1A6B38),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      user.mobile,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11.8,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF283A30),
+                      ),
+                    ),
+                  ],
+                ),
+                if (user.email.isNotEmpty)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.mail_outline_rounded,
+                        size: 14,
+                        color: Color(0xFF5A8A6A),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        user.email,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: const Color(0xFF6B7B72),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ],
+
+          // Reject / Approve action buttons for Pending Approval users
+          if (isPending) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Material(
+                  color: const Color(0xFFFDECEE),
+                  borderRadius: BorderRadius.circular(10),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => _rejectUser(user),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      child: Text(
+                        'Reject',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFFB42318),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Material(
+                  color: const Color(0xFF0A4A25),
+                  borderRadius: BorderRadius.circular(10),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => _approveUser(user),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.check_rounded,
+                            size: 15,
+                            color: Colors.white,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            'Approve',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 
@@ -1500,6 +1983,107 @@ class _LabeledPillDisplay extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _UserFilterChip extends StatelessWidget {
+  const _UserFilterChip({
+    required this.label,
+    required this.countText,
+    required this.selected,
+    required this.onTap,
+    this.isPendingStyle = false,
+  });
+
+  final String label;
+  final String countText;
+  final bool selected;
+  final VoidCallback onTap;
+  final bool isPendingStyle;
+
+  @override
+  Widget build(BuildContext context) {
+    final bgColor = selected
+        ? const Color(0xFF0A4A25)
+        : isPendingStyle
+            ? const Color(0xFFFEF7E2)
+            : Colors.white;
+    final borderColor = selected
+        ? const Color(0xFF0A4A25)
+        : isPendingStyle
+            ? const Color(0xFFF2D897)
+            : const Color(0xFFDCE7DF);
+    final textColor = selected
+        ? Colors.white
+        : isPendingStyle
+            ? const Color(0xFF996300)
+            : const Color(0xFF283A30);
+    final badgeBg = selected
+        ? const Color(0xFF1E6A3D)
+        : isPendingStyle
+            ? const Color(0xFFFCE6B4)
+            : const Color(0xFFEFF3F0);
+    final badgeText = selected
+        ? Colors.white
+        : isPendingStyle
+            ? const Color(0xFF8F5B00)
+            : const Color(0xFF5D6A62);
+
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: borderColor, width: 1.05),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (isPendingStyle && !selected) ...[
+              Container(
+                width: 6,
+                height: 6,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFD99B26),
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 5),
+            ],
+            Text(
+              label,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12.2,
+                fontWeight: FontWeight.w700,
+                color: textColor,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: badgeBg,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                countText,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 10.8,
+                  fontWeight: FontWeight.w800,
+                  color: badgeText,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -584,7 +584,21 @@ void main() {
         // Switch segmented toggle to User
         await tester.tap(find.text('User'));
         await tester.pumpAndSettle();
+        expect(find.text('43'), findsOneWidget);
+        expect(find.text('01'), findsOneWidget);
+        expect(find.text('Saman Kumar'), findsOneWidget);
+        expect(find.text('Pending Approval'), findsOneWidget);
         expect(find.text('Ruwan Jayasinghe'), findsOneWidget);
+        expect(find.text('Verified'), findsOneWidget);
+        expect(find.text('Dumindu Patabandi'), findsOneWidget);
+        expect(find.text('Audit Log >'), findsOneWidget);
+
+        // Approve pending user -> status flips to Verified and pending count updates to 00
+        await tester.tap(find.text('Approve'));
+        await tester.pumpAndSettle();
+        expect(find.text('00'), findsOneWidget);
+        expect(find.text('Pending Approval'), findsNothing);
+        expect(find.text('Verified'), findsNWidgets(2));
         expect(tester.takeException(), isNull);
       },
     );
