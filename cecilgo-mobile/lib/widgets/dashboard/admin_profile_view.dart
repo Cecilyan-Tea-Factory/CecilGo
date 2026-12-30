@@ -48,6 +48,204 @@ class _AdminProfileViewState extends State<AdminProfileView> {
 
   String get _displayEmail => _email;
 
+  void _showLanguageSheet() {
+    HapticFeedback.selectionClick();
+    var tempSelected = _selectedLanguage;
+    const languages = ['English', 'Tamil', 'Sinhala'];
+
+    CecilGoRoutes.showBlurredSheet<void>(
+      context,
+      barrierLabel: 'Language',
+      builder: (sheetContext) {
+        final bottomSafe = MediaQuery.paddingOf(sheetContext).bottom;
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return Material(
+              color: Colors.transparent,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: Container(
+                  width: double.infinity,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFE7F3EB),
+                    borderRadius:
+                        BorderRadius.vertical(top: Radius.circular(32)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Color(0x33071F11),
+                        blurRadius: 28,
+                        offset: Offset(0, -6),
+                      ),
+                    ],
+                  ),
+                  child: SingleChildScrollView(
+                    physics: const ClampingScrollPhysics(),
+                    padding: EdgeInsets.fromLTRB(22, 14, 22, 24 + bottomSafe),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Centered horizontal drag handle
+                        Center(
+                          child: Container(
+                            width: 140,
+                            height: 3.5,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF9EA8A1),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+
+                        // Title
+                        Text(
+                          'Language',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFF14211A),
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+
+                        // White options card: English | Tamil | Sinhala
+                        Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(22),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x100E3B20),
+                                blurRadius: 12,
+                                offset: Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            children: [
+                              for (var i = 0; i < languages.length; i++) ...[
+                                if (i > 0)
+                                  const Padding(
+                                    padding:
+                                        EdgeInsets.symmetric(horizontal: 16),
+                                    child: Divider(
+                                      height: 1,
+                                      color: Color(0xFFEDF2EE),
+                                    ),
+                                  ),
+                                InkWell(
+                                  borderRadius: BorderRadius.vertical(
+                                    top: i == 0
+                                        ? const Radius.circular(22)
+                                        : Radius.zero,
+                                    bottom: i == languages.length - 1
+                                        ? const Radius.circular(22)
+                                        : Radius.zero,
+                                  ),
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    setSheetState(
+                                      () => tempSelected = languages[i],
+                                    );
+                                  },
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 20,
+                                      vertical: 15,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            languages[i],
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 14.2,
+                                              fontWeight:
+                                                  tempSelected == languages[i]
+                                                      ? FontWeight.w800
+                                                      : FontWeight.w600,
+                                              color: const Color(0xFF14211A),
+                                            ),
+                                          ),
+                                        ),
+                                        if (tempSelected == languages[i])
+                                          Container(
+                                            width: 22,
+                                            height: 22,
+                                            decoration: const BoxDecoration(
+                                              color: Color(0xFF0F7A3E),
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: const Icon(
+                                              Icons.check_rounded,
+                                              size: 14,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 22),
+
+                        // Save Changes Button
+                        SizedBox(
+                          height: 48,
+                          child: ElevatedButton(
+                            onPressed: () {
+                              HapticFeedback.mediumImpact();
+                              setState(() => _selectedLanguage = tempSelected);
+                              Navigator.of(sheetContext).pop();
+                              ScaffoldMessenger.of(context)
+                                ..clearSnackBars()
+                                ..showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'Language updated to $_selectedLanguage.',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    backgroundColor: const Color(0xFF0A4A25),
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF05331B),
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                            child: Text(
+                              'Save Changes',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   void _showAboutCecilGoSheet() {
     HapticFeedback.selectionClick();
     CecilGoRoutes.showBlurredSheet<void>(
@@ -617,30 +815,7 @@ class _AdminProfileViewState extends State<AdminProfileView> {
               _MenuRowTile(
                 icon: Icons.language_rounded,
                 label: 'Language',
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  setState(() {
-                    _selectedLanguage = _selectedLanguage == 'English'
-                        ? 'සිංහල'
-                        : _selectedLanguage == 'සිංහල'
-                            ? 'தமிழ்'
-                            : 'English';
-                  });
-                  ScaffoldMessenger.of(context)
-                    ..clearSnackBars()
-                    ..showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'Language preference: $_selectedLanguage',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        backgroundColor: const Color(0xFF0A4A25),
-                        behavior: SnackBarBehavior.floating,
-                      ),
-                    );
-                },
+                onTap: _showLanguageSheet,
               ),
             ],
           ),

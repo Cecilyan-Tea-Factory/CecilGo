@@ -732,6 +732,23 @@ void main() {
           find.textContaining('real-time vehicle location tracking'),
           findsOneWidget,
         );
+
+        // Dismiss About CecilGo sheet
+        Navigator.of(tester.element(find.text('About'))).pop();
+        await tester.pumpAndSettle();
+
+        // Tap Language -> opens mint Language selector popup with English/Tamil/Sinhala
+        await tester.ensureVisible(find.text('Language'));
+        await tester.tap(find.text('Language'));
+        await tester.pumpAndSettle();
+        expect(find.text('English'), findsOneWidget);
+        expect(find.text('Tamil'), findsOneWidget);
+        expect(find.text('Sinhala'), findsOneWidget);
+        await tester.tap(find.text('Tamil'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Save Changes'));
+        await tester.pumpAndSettle();
+        expect(find.text('Language updated to Tamil.'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
