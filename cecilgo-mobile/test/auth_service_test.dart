@@ -94,7 +94,7 @@ void main() {
       await expectLater(
         () => service.login(
           role: 'manager',
-          identifier: 'MGR-40',
+          identifier: 'MGR034',
           password: 'Wrong@2026',
         ),
         throwsA(
@@ -292,7 +292,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextField).at(0), 'MGR-40');
+      await tester.enterText(find.byType(TextField).at(0), 'MGR034');
       await tester.enterText(find.byType(TextField).at(1), 'Tea@2026');
       await tester.pumpAndSettle();
 
@@ -300,8 +300,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('Invalid credentials. Please check your ID/mobile and password.'),
-        findsWidgets,
+        find.text('Incorrect User ID or password.'),
+        findsOneWidget,
       );
       expect(tester.takeException(), isNull);
     });
@@ -321,7 +321,7 @@ void main() {
                 'message': 'Login successful.',
                 'user': {
                   'id': 'u42',
-                  'userId': 'MGR-40',
+                  'userId': 'MGR034',
                   'fullName': 'John Perera',
                   'mobile': '+94 771234567',
                   'role': 'manager',
@@ -359,54 +359,46 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.enterText(find.byType(TextField).at(0), 'MGR-40');
+        await tester.enterText(find.byType(TextField).at(0), 'MGR034');
         await tester.enterText(find.byType(TextField).at(1), 'Tea@2026');
         await tester.pumpAndSettle();
 
         await tester.tap(find.text('Log In to Shift'));
         await tester.pumpAndSettle();
 
-        // Routed into DashboardScreen (Home pill active by default)
+        // Routed into DashboardScreen (shared 5-tab layout with Manager badge)
         expect(find.byType(DashboardScreen), findsOneWidget);
         expect(find.text('Home'), findsOneWidget);
+        expect(find.text('CecilGo'), findsOneWidget);
         expect(find.text('John Perera'), findsOneWidget);
+        expect(find.text('Manager'), findsOneWidget);
         expect(find.text('Cecilyan Tea Factory Fleet'), findsOneWidget);
-        expect(find.text('MGR-40'), findsOneWidget);
 
         // Switch to Location tab via floating bottom bar tooltip
         await tester.tap(find.byTooltip('Location'));
         await tester.pumpAndSettle();
-        expect(find.text('Location'), findsOneWidget);
-        expect(find.text('Live Fleet Map'), findsOneWidget);
+        expect(find.text('Location'), findsAtLeastNWidgets(1));
+        expect(find.text('All Active (8)'), findsOneWidget);
 
-        // Switch to Vehicle tab -> expands into green bordered "Vehicle" pill
-        await tester.tap(find.byTooltip('Vehicle'));
+        // Switch to Management tab -> Manager sees Fleet Vehicles & Drivers
+        await tester.tap(find.byTooltip('Management'));
         await tester.pumpAndSettle();
-        expect(find.text('Vehicle'), findsOneWidget);
+        expect(find.text('Management'), findsAtLeastNWidgets(1));
         expect(find.text('Fleet Vehicles & Drivers'), findsOneWidget);
 
-        // Switch to Drivers tab
-        await tester.tap(find.byTooltip('Drivers'));
-        await tester.pumpAndSettle();
-        expect(find.text('Drivers'), findsOneWidget);
-        expect(find.text('Assigned Drivers'), findsOneWidget);
-
-        // Switch to Reports tab and mark all alerts read
+        // Switch to Reports tab
         await tester.tap(find.byTooltip('Reports'));
         await tester.pumpAndSettle();
         expect(find.text('Reports'), findsOneWidget);
-        expect(find.text('Reports & Alerts'), findsOneWidget);
-        await tester.tap(find.text('Mark all read'));
-        await tester.pumpAndSettle();
+        expect(find.text('Reports and History'), findsOneWidget);
 
         // Switch to Profile tab and log out -> returns to WelcomeScreen
         await tester.tap(find.byTooltip('Profile'));
         await tester.pumpAndSettle();
-        expect(find.text('Profile'), findsOneWidget);
-        expect(find.text('Account Profile'), findsOneWidget);
+        expect(find.text('Profile'), findsAtLeastNWidgets(1));
 
-        await tester.ensureVisible(find.text('Log Out of Shift'));
-        await tester.tap(find.text('Log Out of Shift'));
+        await tester.ensureVisible(find.text('Logout'));
+        await tester.tap(find.text('Logout'));
         await tester.pumpAndSettle();
         expect(find.text('Get Started'), findsOneWidget);
         expect(tester.takeException(), isNull);
@@ -414,19 +406,19 @@ void main() {
     );
 
     testWidgets(
-      'CecilGoFloatingBottomBar shows 6 tabs for Manager and 5 tabs (with Management) for Admin',
+      'CecilGoFloatingBottomBar shows identical 5 tabs (Home, Location, Management, Reports, Profile) for Manager and Admin',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(390, 844);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
 
-        // Manager: 6 tabs
+        // Manager: shared 5 tabs & Manager badge
         await tester.pumpWidget(
           const MaterialApp(
             home: DashboardScreen(
               user: CecilGoUser(
                 id: 'u-manager',
-                userId: 'MGR-40',
+                userId: 'MGR034',
                 fullName: 'Shift Manager',
                 mobile: '+94 771234567',
                 role: 'manager',
@@ -437,20 +429,23 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byTooltip('Management'), findsNothing);
-        for (final tab in CecilGoNavTab.values) {
-          await tester.tap(find.byTooltip(tab.tooltip));
+        expect(find.byTooltip('Vehicle'), findsNothing);
+        expect(find.byTooltip('Drivers'), findsNothing);
+        expect(find.text('CecilGo'), findsOneWidget);
+        expect(find.text('Manager'), findsOneWidget);
+        for (final label in ['Home', 'Location', 'Management', 'Reports', 'Profile']) {
+          await tester.tap(find.byTooltip(label));
           await tester.pumpAndSettle();
 
           expect(
             find.byType(CecilGoFloatingBottomBar),
             findsOneWidget,
-            reason: 'Bottom bar missing for manager on ${tab.label}',
+            reason: 'Bottom bar missing for manager on $label',
           );
           expect(
-            find.text(tab.label),
+            find.text(label),
             findsAtLeastNWidgets(1),
-            reason: 'Active liquid pill label missing for manager on ${tab.label}',
+            reason: 'Active liquid pill label missing for manager on $label',
           );
         }
         expect(tester.takeException(), isNull);
@@ -733,7 +728,8 @@ void main() {
         await tester.tap(find.text('Offline'));
         await tester.pumpAndSettle();
         expect(find.text('5.10 km/L'), findsOneWidget);
-        expect(find.text('121%'), findsOneWidget);
+        expect(find.text('35.7 L'), findsOneWidget);
+        expect(find.text('Total fuel'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
