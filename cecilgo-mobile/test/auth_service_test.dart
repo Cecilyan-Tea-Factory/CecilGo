@@ -596,6 +596,23 @@ void main() {
           findsOneWidget,
         );
 
+        // Tap '+' FAB on Vehicle tab -> opens Vehicles popup dialog and adds WP-2056
+        await tester.tap(find.byTooltip('Add Vehicle'));
+        await tester.pumpAndSettle();
+        expect(find.text('Vehicles'), findsOneWidget);
+        expect(find.text('Vehicle Type'), findsOneWidget);
+        expect(find.text('Number Plate'), findsOneWidget);
+        expect(find.text('GPS Tracker No'), findsOneWidget);
+        expect(find.text('Assigned Driver'), findsOneWidget);
+        expect(find.text('Mileage'), findsOneWidget);
+        expect(find.text('KM per Litre'), findsOneWidget);
+        expect(find.text('Cancel'), findsOneWidget);
+        expect(find.text('Save'), findsOneWidget);
+
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect(find.text('WP-2056'), findsOneWidget);
+
         // Switch segmented toggle to User
         await tester.tap(find.text('User'));
         await tester.pumpAndSettle();

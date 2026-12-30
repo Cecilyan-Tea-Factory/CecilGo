@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -578,20 +580,114 @@ class _AdminVehicleManagementViewState
 
   void _showAddVehicleDialog() {
     HapticFeedback.lightImpact();
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            _segment == _ManagementSegment.vehicle
-                ? 'New Vehicle registration form coming soon.'
-                : 'New User creation form coming soon.',
-            style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600),
+    if (_segment != _ManagementSegment.vehicle) {
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              'New User creation form coming soon.',
+              style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600),
+            ),
+            backgroundColor: const Color(0xFF074221),
+            behavior: SnackBarBehavior.floating,
           ),
-          backgroundColor: const Color(0xFF074221),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+        );
+      return;
+    }
+
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Add Vehicle',
+      barrierColor: const Color(0x6B07180E),
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (dialogContext, _, _) {
+        return _AddVehicleDialog(
+          onCancel: () => Navigator.of(dialogContext).pop(),
+          onSave: ({
+            required String vehicleType,
+            required String plate,
+            required _VehicleFilterStatus status,
+            required String gpsTrackerNo,
+            required String driverName,
+            required String mileage,
+          }) {
+            setState(() {
+              final icon = switch (vehicleType) {
+                'Bulk Van' => Icons.airport_shuttle_outlined,
+                'Leaf Lorry' => Icons.local_shipping_outlined,
+                _ => Icons.local_shipping_outlined,
+              };
+              _vehicles.insert(
+                0,
+                _ManagedVehicle(
+                  plate: plate,
+                  typeLabel: vehicleType,
+                  status: status,
+                  driverName:
+                      driverName.isEmpty ? 'Unassigned' : driverName,
+                  icon: icon,
+                  recentFuelEntries: [],
+                ),
+              );
+              _fuelControllers[plate] = TextEditingController(text: '30');
+              _selectedFilter = status;
+            });
+            Navigator.of(dialogContext).pop();
+            ScaffoldMessenger.of(context)
+              ..clearSnackBars()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'Added vehicle $plate ($vehicleType).',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  backgroundColor: const Color(0xFF053B1D),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+          },
+        );
+      },
+      transitionBuilder: (context, animation, _, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedBuilder(
+                  animation: curved,
+                  builder: (_, _) {
+                    final sigma = 5.0 * curved.value;
+                    if (sigma < 0.08) return const SizedBox.expand();
+                    return BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+                      child: const SizedBox.expand(),
+                    );
+                  },
+                ),
+              ),
+            ),
+            Center(
+              child: FadeTransition(
+                opacity: curved,
+                child: ScaleTransition(
+                  scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+                  child: child,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   @override
@@ -2084,6 +2180,426 @@ class _UserFilterChip extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Centered "Vehicles" modal dialog matching the Admin Add Vehicle popup design.
+class _AddVehicleDialog extends StatefulWidget {
+  const _AddVehicleDialog({
+    required this.onCancel,
+    required this.onSave,
+  });
+
+  final VoidCallback onCancel;
+  final void Function({
+    required String vehicleType,
+    required String plate,
+    required _VehicleFilterStatus status,
+    required String gpsTrackerNo,
+    required String driverName,
+    required String mileage,
+  }) onSave;
+
+  @override
+  State<_AddVehicleDialog> createState() => _AddVehicleDialogState();
+}
+
+class _AddVehicleDialogState extends State<_AddVehicleDialog> {
+  static const List<String> _vehicleTypes = [
+    'Cargo Truck',
+    'Bulk Van',
+    'Leaf Lorry',
+    'Tea Carrier',
+    'Pickup Truck',
+  ];
+
+  static const List<_VehicleFilterStatus> _statusOptions = [
+    _VehicleFilterStatus.active,
+    _VehicleFilterStatus.inService,
+    _VehicleFilterStatus.idle,
+  ];
+
+  String _selectedType = 'Cargo Truck';
+  _VehicleFilterStatus _selectedStatus = _VehicleFilterStatus.active;
+  final TextEditingController _plateController =
+      TextEditingController(text: 'WP-2056');
+  final TextEditingController _gpsController =
+      TextEditingController(text: '39756058LOU');
+  final TextEditingController _driverController =
+      TextEditingController(text: 'R.D Samarasinghe');
+  final TextEditingController _mileageController =
+      TextEditingController(text: '30');
+  String? _plateError;
+
+  @override
+  void dispose() {
+    _plateController.dispose();
+    _gpsController.dispose();
+    _driverController.dispose();
+    _mileageController.dispose();
+    super.dispose();
+  }
+
+  void _handleSave() {
+    final plate = _plateController.text.trim();
+    if (plate.isEmpty) {
+      setState(() => _plateError = 'Enter a vehicle number plate.');
+      return;
+    }
+    HapticFeedback.mediumImpact();
+    widget.onSave(
+      vehicleType: _selectedType,
+      plate: plate,
+      status: _selectedStatus,
+      gpsTrackerNo: _gpsController.text.trim(),
+      driverName: _driverController.text.trim(),
+      mileage: _mileageController.text.trim(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final maxDialogHeight = MediaQuery.sizeOf(context).height * 0.86;
+    final viewInsets = MediaQuery.viewInsetsOf(context);
+
+    return Material(
+      color: Colors.transparent,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + viewInsets.bottom),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 360,
+            maxHeight: maxDialogHeight,
+          ),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEEF6F0),
+              borderRadius: BorderRadius.circular(28),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x38052010),
+                  blurRadius: 28,
+                  offset: Offset(0, 12),
+                ),
+              ],
+            ),
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Centered Title: Vehicles
+                  Text(
+                    'Vehicles',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: const Color(0xFF0A4A25),
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+
+                  // 1. Vehicle Type Dropdown
+                  const _DialogFieldLabel('Vehicle Type'),
+                  _DialogPillBox(
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: _selectedType,
+                        isExpanded: true,
+                        isDense: true,
+                        icon: const Icon(
+                          Icons.arrow_drop_down_rounded,
+                          color: Color(0xFF0A4A25),
+                          size: 24,
+                        ),
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF1A2920),
+                        ),
+                        items: [
+                          for (final type in _vehicleTypes)
+                            DropdownMenuItem(value: type, child: Text(type)),
+                        ],
+                        onChanged: (val) {
+                          if (val != null) {
+                            setState(() => _selectedType = val);
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // 2. Number Plate
+                  const _DialogFieldLabel('Number Plate'),
+                  _DialogPillBox(
+                    hasError: _plateError != null,
+                    child: TextField(
+                      controller: _plateController,
+                      onChanged: (_) {
+                        if (_plateError != null) {
+                          setState(() => _plateError = null);
+                        }
+                      },
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF1A2920),
+                      ),
+                      decoration: const InputDecoration(
+                        border: InputBorder.none,
+                        isCollapsed: true,
+                        hintText: 'e.g. WP-2056',
+                      ),
+                    ),
+                  ),
+                  if (_plateError != null) ...[
+                    const SizedBox(height: 4),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 10),
+                      child: Text(
+                        _plateError!,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFFB42318),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+
+                  // 3. Status Dropdown
+                  const _DialogFieldLabel('Status'),
+                  _DialogPillBox(
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<_VehicleFilterStatus>(
+                        value: _selectedStatus,
+                        isExpanded: true,
+                        isDense: true,
+                        icon: const Icon(
+                          Icons.arrow_drop_down_rounded,
+                          color: Color(0xFF0A4A25),
+                          size: 24,
+                        ),
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF1A2920),
+                        ),
+                        items: [
+                          for (final s in _statusOptions)
+                            DropdownMenuItem(value: s, child: Text(s.label)),
+                        ],
+                        onChanged: (val) {
+                          if (val != null) {
+                            setState(() => _selectedStatus = val);
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // 4. GPS Tracker No
+                  const _DialogFieldLabel('GPS Tracker No'),
+                  _DialogPillBox(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _gpsController,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF1A2920),
+                            ),
+                            decoration: const InputDecoration(
+                              border: InputBorder.none,
+                              isCollapsed: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Icon(
+                          Icons.qr_code_scanner_rounded,
+                          size: 18,
+                          color: Color(0xFF3E4F45),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // 5. Assigned Driver
+                  const _DialogFieldLabel('Assigned Driver'),
+                  _DialogPillBox(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _driverController,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF1A2920),
+                            ),
+                            decoration: const InputDecoration(
+                              border: InputBorder.none,
+                              isCollapsed: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Icon(
+                          Icons.search_rounded,
+                          size: 19,
+                          color: Color(0xFF3E4F45),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // 6. Mileage
+                  const _DialogFieldLabel('Mileage'),
+                  _DialogPillBox(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _mileageController,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF1A2920),
+                            ),
+                            decoration: const InputDecoration(
+                              border: InputBorder.none,
+                              isCollapsed: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'KM per Litre',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF425449),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+
+                  // Cancel & Save Row
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextButton(
+                          onPressed: widget.onCancel,
+                          child: Text(
+                            'Cancel',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF0A4A25),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: SizedBox(
+                          height: 44,
+                          child: ElevatedButton(
+                            onPressed: _handleSave,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF053B1D),
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                            child: Text(
+                              'Save',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DialogFieldLabel extends StatelessWidget {
+  const _DialogFieldLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 6, bottom: 5),
+      child: Text(
+        text,
+        style: GoogleFonts.plusJakartaSans(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: const Color(0xFF1B5E34),
+        ),
+      ),
+    );
+  }
+}
+
+class _DialogPillBox extends StatelessWidget {
+  const _DialogPillBox({
+    required this.child,
+    this.hasError = false,
+  });
+
+  final Widget child;
+  final bool hasError;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 42,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      alignment: Alignment.centerLeft,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: hasError ? const Color(0xFFD92626) : const Color(0xFFF3E8C8),
+          width: 1.2,
+        ),
+      ),
+      child: child,
     );
   }
 }
