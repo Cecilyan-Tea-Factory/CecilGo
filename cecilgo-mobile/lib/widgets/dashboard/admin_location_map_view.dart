@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../models/fleet_preview_models.dart';
 import '../cecilgo_logo_mark_welcomescreen.dart';
+import 'admin_notification_bell_button.dart';
 import 'dashboard_fleet_cards.dart';
 
 /// Sector filter buckets shown in the Admin Location top pill row.
@@ -254,6 +255,8 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView> {
                   letterSpacing: -0.4,
                 ),
               ),
+              const Spacer(),
+              const AdminNotificationBellButton(),
             ],
           ),
         ),

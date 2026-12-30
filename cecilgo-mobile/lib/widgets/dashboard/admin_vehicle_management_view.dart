@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../theme/cecilgo_routes.dart';
 import '../cecilgo_logo_mark_welcomescreen.dart';
+import 'admin_notification_bell_button.dart';
 
 enum _ManagementSegment { vehicle, user }
 
@@ -940,6 +941,8 @@ class _AdminVehicleManagementViewState
                       letterSpacing: -0.4,
                     ),
                   ),
+                  const Spacer(),
+                  const AdminNotificationBellButton(),
                 ],
               ),
             ),

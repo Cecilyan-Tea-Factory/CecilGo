@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../cecilgo_logo_mark_welcomescreen.dart';
+import 'admin_notification_bell_button.dart';
 
 enum _ReportRange {
   today('Today', 1.0),
@@ -564,6 +565,8 @@ class _AdminReportsHistoryViewState extends State<AdminReportsHistoryView> {
                     ),
                   ),
                 ),
+                const SizedBox(width: 8),
+                const AdminNotificationBellButton(),
               ],
             ),
           ),
