@@ -596,6 +596,12 @@ void main() {
           findsOneWidget,
         );
 
+        // Dismiss fuel record SnackBar before tapping '+' FAB
+        ScaffoldMessenger.of(
+          tester.element(find.byTooltip('Add Vehicle')),
+        ).clearSnackBars();
+        await tester.pumpAndSettle();
+
         // Tap '+' FAB on Vehicle tab -> opens Vehicles popup dialog and adds WP-2056
         await tester.tap(find.byTooltip('Add Vehicle'));
         await tester.pumpAndSettle();
@@ -611,7 +617,7 @@ void main() {
 
         await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
-        expect(find.text('WP-2056'), findsOneWidget);
+        expect(find.text('Added vehicle WP-2056 (Cargo Truck).'), findsOneWidget);
 
         // Switch segmented toggle to User
         await tester.tap(find.text('User'));
