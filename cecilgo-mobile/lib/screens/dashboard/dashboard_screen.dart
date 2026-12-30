@@ -8,6 +8,7 @@ import '../../services/auth_service.dart';
 import '../../theme/cecilgo_colors.dart';
 import '../../theme/cecilgo_routes.dart';
 import '../../widgets/dashboard/admin_location_map_view.dart';
+import '../../widgets/dashboard/admin_reports_history_view.dart';
 import '../../widgets/dashboard/admin_vehicle_management_view.dart';
 import '../../widgets/dashboard/cecilgo_floating_bottom_bar.dart';
 import '../../widgets/dashboard/dashboard_fleet_cards.dart';
@@ -938,9 +939,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // TAB 4: REPORTS & FLEET ALERTS (M7 PREVIEW)
+  // TAB 4: REPORTS & FLEET ALERTS / ADMIN REPORTS & HISTORY
   // ---------------------------------------------------------------------------
   Widget _buildReportsAndAlertsTab() {
+    if (_isAdmin) {
+      return const AdminReportsHistoryView();
+    }
+
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(
         parent: AlwaysScrollableScrollPhysics(),

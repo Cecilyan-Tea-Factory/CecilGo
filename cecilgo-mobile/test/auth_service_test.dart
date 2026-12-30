@@ -602,5 +602,46 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'Admin Reports and History screen renders timeline, export CSV, and weekly chart',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: DashboardScreen(
+              initialTab: CecilGoNavTab.reports,
+              user: CecilGoUser(
+                id: 'u-admin',
+                userId: 'ADM-01',
+                fullName: 'Factory Admin',
+                mobile: '+94 771234567',
+                role: 'admin',
+                isActive: true,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Reports and History'), findsOneWidget);
+        expect(find.text('Today'), findsOneWidget);
+        expect(find.text('Export CSV'), findsOneWidget);
+        expect(find.text('Trip VC-105 Completed'), findsOneWidget);
+        expect(find.text('Vehicle VC-401 Offline'), findsOneWidget);
+        expect(find.text('Trip VC-303 Started'), findsOneWidget);
+        expect(find.text('PERFORMANCE METRIC'), findsOneWidget);
+        expect(find.text('98.4%'), findsOneWidget);
+
+        // Switching date range updates performance metric dynamically
+        await tester.tap(find.text('Last 7 Days'));
+        await tester.pumpAndSettle();
+        expect(find.text('96.8%'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }
