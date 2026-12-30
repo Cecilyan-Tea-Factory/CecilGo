@@ -31,12 +31,64 @@ class _AdminProfileViewState extends State<AdminProfileView> {
   int _idlingMinutes = 20;
   String _selectedLanguage = 'English';
 
-  String get _displayEmail {
+  late String _fullName;
+  late String _mobile;
+  late String _email;
+
+  @override
+  void initState() {
+    super.initState();
+    _fullName = widget.user.fullName;
+    _mobile = widget.user.mobile;
     final normalized = widget.user.userId.toLowerCase().replaceAll(' ', '');
-    if (normalized.isEmpty || normalized == 'adm-01') {
-      return 'manager@cecilgo.lk';
-    }
-    return '$normalized@cecilgo.lk';
+    _email = (normalized.isEmpty || normalized == 'adm-01')
+        ? 'manager@cecilgo.lk'
+        : '$normalized@cecilgo.lk';
+  }
+
+  String get _displayEmail => _email;
+
+  void _showPersonalInformationSheet() {
+    HapticFeedback.selectionClick();
+    CecilGoRoutes.showBlurredSheet<void>(
+      context,
+      barrierLabel: 'Personal Information',
+      builder: (sheetContext) {
+        return _PersonalInformationSheet(
+          fullName: _fullName,
+          mobile: _mobile,
+          email: _email,
+          userId: widget.user.userId,
+          roleLabel: widget.user.role.toUpperCase(),
+          onSave: ({
+            required String fullName,
+            required String mobile,
+            required String email,
+          }) {
+            setState(() {
+              _fullName = fullName;
+              _mobile = mobile;
+              _email = email;
+            });
+            Navigator.of(sheetContext).pop();
+            ScaffoldMessenger.of(context)
+              ..clearSnackBars()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'Personal information updated.',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  backgroundColor: const Color(0xFF0A4A25),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+          },
+        );
+      },
+    );
   }
 
   void _showInfoSheet(String title, List<({String label, String value})> rows) {
@@ -224,8 +276,8 @@ class _AdminProfileViewState extends State<AdminProfileView> {
                         radius: 40,
                         backgroundColor: const Color(0xFF1A4F30),
                         child: Text(
-                          widget.user.fullName.isNotEmpty
-                              ? widget.user.fullName[0].toUpperCase()
+                          _fullName.isNotEmpty
+                              ? _fullName[0].toUpperCase()
                               : 'A',
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 28,
@@ -259,7 +311,7 @@ class _AdminProfileViewState extends State<AdminProfileView> {
 
                 // Name
                 Text(
-                  widget.user.fullName,
+                  _fullName,
                   textAlign: TextAlign.center,
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 20,
@@ -375,12 +427,7 @@ class _AdminProfileViewState extends State<AdminProfileView> {
               _MenuRowTile(
                 icon: Icons.person_rounded,
                 label: 'Personal Information',
-                onTap: () => _showInfoSheet('Personal Information', [
-                  (label: 'Full Name', value: widget.user.fullName),
-                  (label: 'User ID', value: widget.user.userId),
-                  (label: 'Mobile', value: widget.user.mobile),
-                  (label: 'Email', value: _displayEmail),
-                ]),
+                onTap: _showPersonalInformationSheet,
               ),
               const _TileDivider(),
               _MenuRowTile(
@@ -680,6 +727,411 @@ class _TileDivider extends StatelessWidget {
         height: 1,
         color: Color(0xFFEDF2EE),
       ),
+    );
+  }
+}
+
+/// Mint-tinted "Personal Information" bottom sheet popup matching the
+/// CecilGo Admin Profile edit design.
+class _PersonalInformationSheet extends StatefulWidget {
+  const _PersonalInformationSheet({
+    required this.fullName,
+    required this.mobile,
+    required this.email,
+    required this.userId,
+    required this.roleLabel,
+    required this.onSave,
+  });
+
+  final String fullName;
+  final String mobile;
+  final String email;
+  final String userId;
+  final String roleLabel;
+  final void Function({
+    required String fullName,
+    required String mobile,
+    required String email,
+  }) onSave;
+
+  @override
+  State<_PersonalInformationSheet> createState() =>
+      _PersonalInformationSheetState();
+}
+
+class _PersonalInformationSheetState extends State<_PersonalInformationSheet> {
+  late final TextEditingController _nameController;
+  late final TextEditingController _mobileController;
+  late final TextEditingController _emailController;
+  late final TextEditingController _userIdController;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.fullName);
+    var localDigits = widget.mobile.replaceFirst('+94', '').trim();
+    if (localDigits.isEmpty) {
+      localDigits = '77 123 8940';
+    }
+    _mobileController = TextEditingController(text: localDigits);
+    _emailController = TextEditingController(text: widget.email);
+    _userIdController = TextEditingController(text: widget.userId);
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _mobileController.dispose();
+    _emailController.dispose();
+    _userIdController.dispose();
+    super.dispose();
+  }
+
+  void _handleSave() {
+    HapticFeedback.mediumImpact();
+    final updatedName = _nameController.text.trim();
+    final updatedMobileDigits = _mobileController.text.trim();
+    final updatedEmail = _emailController.text.trim();
+
+    widget.onSave(
+      fullName: updatedName.isEmpty ? widget.fullName : updatedName,
+      mobile: updatedMobileDigits.isEmpty
+          ? widget.mobile
+          : '+94 $updatedMobileDigits',
+      email: updatedEmail.isEmpty ? widget.email : updatedEmail,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final bottomSafe = MediaQuery.paddingOf(context).bottom;
+
+    return Material(
+      color: Colors.transparent,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: Padding(
+          padding: EdgeInsets.only(bottom: bottomInset),
+          child: Container(
+            width: double.infinity,
+            decoration: const BoxDecoration(
+              color: Color(0xFFE7F3EB),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+              boxShadow: [
+                BoxShadow(
+                  color: Color(0x33071F11),
+                  blurRadius: 28,
+                  offset: Offset(0, -6),
+                ),
+              ],
+            ),
+            child: SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(22, 12, 22, 24 + bottomSafe),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Top drag grabber handle
+                  Center(
+                    child: Container(
+                      width: 140,
+                      height: 3.5,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF9EA8A1),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Title
+                  Text(
+                    'Personal Information',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w800,
+                      color: const Color(0xFF14211A),
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+
+                  // Centered Avatar with green-gold gradient ring + yellow camera badge
+                  Center(
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                Color(0xFF0F6B35),
+                                Color(0xFFD99B26),
+                                Color(0xFF0A4A25),
+                              ],
+                            ),
+                          ),
+                          child: CircleAvatar(
+                            radius: 42,
+                            backgroundColor: const Color(0xFF1A4F30),
+                            child: Text(
+                              _nameController.text.isNotEmpty
+                                  ? _nameController.text[0].toUpperCase()
+                                  : 'A',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 30,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          right: 0,
+                          bottom: 2,
+                          child: GestureDetector(
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                            },
+                            child: Container(
+                              width: 26,
+                              height: 26,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF5C400),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: const Color(0xFFE7F3EB),
+                                  width: 2,
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.camera_alt_rounded,
+                                size: 13.5,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Role Badge Pill
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFBE7C6),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.shield_rounded,
+                            size: 13,
+                            color: Color(0xFF7D4C08),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            widget.roleLabel,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF6E4308),
+                              letterSpacing: 0.4,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+
+                  // Full Name
+                  _SheetPillField(
+                    label: 'Full Name',
+                    controller: _nameController,
+                    textInputAction: TextInputAction.next,
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Mobile Number with +94 | prefix and phone icon
+                  _SheetPillField(
+                    label: 'Mobile Number',
+                    controller: _mobileController,
+                    keyboardType: TextInputType.phone,
+                    textInputAction: TextInputAction.next,
+                    prefixWidget: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '+94',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF1D4D2E),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          width: 1.2,
+                          height: 18,
+                          color: const Color(0xFF9AD0A8),
+                        ),
+                        const SizedBox(width: 10),
+                      ],
+                    ),
+                    suffixIcon: const Icon(
+                      Icons.phone_android_rounded,
+                      size: 19,
+                      color: Color(0xFF0E4722),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Mail address
+                  _SheetPillField(
+                    label: 'Mail address',
+                    controller: _emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    textInputAction: TextInputAction.done,
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Unique User ID (read-only)
+                  _SheetPillField(
+                    label: 'Unique User ID',
+                    controller: _userIdController,
+                    readOnly: true,
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Save Changes CTA Button
+                  Center(
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: ElevatedButton(
+                        onPressed: _handleSave,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF05331B),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                        child: Text(
+                          'Save Changes',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SheetPillField extends StatelessWidget {
+  const _SheetPillField({
+    required this.label,
+    required this.controller,
+    this.prefixWidget,
+    this.suffixIcon,
+    this.keyboardType,
+    this.textInputAction,
+    this.readOnly = false,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final Widget? prefixWidget;
+  final Widget? suffixIcon;
+  final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final bool readOnly;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 6, bottom: 5),
+          child: Text(
+            label,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 12.8,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF0E4722),
+            ),
+          ),
+        ),
+        Container(
+          height: 46,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(999),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x140E3B20),
+                blurRadius: 10,
+                offset: Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              ?prefixWidget,
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  readOnly: readOnly,
+                  keyboardType: keyboardType,
+                  textInputAction: textInputAction,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: readOnly
+                        ? const Color(0xFF425449)
+                        : const Color(0xFF14241B),
+                  ),
+                  decoration: const InputDecoration(
+                    border: InputBorder.none,
+                    isCollapsed: true,
+                  ),
+                ),
+              ),
+              if (suffixIcon != null) ...[
+                const SizedBox(width: 8),
+                suffixIcon!,
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

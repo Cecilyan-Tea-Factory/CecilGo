@@ -178,7 +178,7 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView> {
 
   final TextEditingController _searchController = TextEditingController();
   AdminMapSector _selectedSector = AdminMapSector.all;
-  String _selectedCode = 'VC-401';
+  String? _selectedCode;
   String _searchQuery = '';
   bool _satelliteLayer = false;
 
@@ -206,13 +206,12 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView> {
     }).toList();
   }
 
-  AdminMapVehiclePin get _activePin {
-    final pins = _visiblePins;
-    if (pins.isEmpty) return _allPins.first;
-    for (final p in pins) {
+  AdminMapVehiclePin? get _activePin {
+    if (_selectedCode == null) return null;
+    for (final p in _visiblePins) {
       if (p.code == _selectedCode) return p;
     }
-    return pins.first;
+    return null;
   }
 
   void _handleCallDriver(AdminMapVehiclePin pin) {
@@ -236,131 +235,122 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView> {
     final pins = _visiblePins;
     final activePin = _activePin;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isCompact = constraints.maxHeight < 680;
-        final mapHeight = isCompact
-            ? (constraints.maxHeight * 0.42).clamp(220.0, 290.0)
-            : (constraints.maxHeight * 0.48).clamp(260.0, 380.0);
-
-        return SingleChildScrollView(
-          physics: const BouncingScrollPhysics(
-            parent: AlwaysScrollableScrollPhysics(),
-          ),
-          padding: const EdgeInsets.only(bottom: 92),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // 1. Top Header: Pin Logo + "Location"
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
+          child: Row(
             children: [
-              // 1. Top Header: Pin Logo + "Location"
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
-                child: Row(
-                  children: [
-                    const CecilGoLogoMark(width: 28),
-                    const SizedBox(width: 10),
-                    Text(
-                      'Location',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: const Color(0xFF0E4722),
-                        letterSpacing: -0.4,
-                      ),
+              const CecilGoLogoMark(width: 28),
+              const SizedBox(width: 10),
+              Text(
+                'Location',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF0E4722),
+                  letterSpacing: -0.4,
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        // 2. Floating White Search Pill
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Container(
+            height: 46,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: const Color(0xFFE3EEE7)),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x100E3B20),
+                  blurRadius: 12,
+                  offset: Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.search_rounded,
+                  size: 20,
+                  color: Color(0xFF425449),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: (value) =>
+                        setState(() => _searchQuery = value),
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13.8,
+                      fontWeight: FontWeight.w500,
+                      color: const Color(0xFF14211A),
                     ),
-                  ],
-                ),
-              ),
-
-              // 2. Floating White Search Pill
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Container(
-                  height: 46,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: const Color(0xFFE3EEE7)),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x100E3B20),
-                        blurRadius: 12,
-                        offset: Offset(0, 4),
+                    decoration: InputDecoration(
+                      hintText: 'Search vehicle, route, or driver...',
+                      hintStyle: GoogleFonts.plusJakartaSans(
+                        fontSize: 13.8,
+                        fontWeight: FontWeight.w400,
+                        color: const Color(0xFF8C9790),
                       ),
-                    ],
+                      border: InputBorder.none,
+                      isCollapsed: true,
+                    ),
                   ),
-                  child: Row(
+                ),
+                if (_searchQuery.isNotEmpty)
+                  GestureDetector(
+                    onTap: () {
+                      _searchController.clear();
+                      setState(() => _searchQuery = '');
+                    },
+                    child: const Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: Color(0xFF6B7D73),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // 3. Full-height Interactive Highland Map + Slide-up Telemetry Sheet
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 92),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(26),
+              child: LayoutBuilder(
+                builder: (context, mapConstraints) {
+                  return Stack(
                     children: [
-                      const Icon(
-                        Icons.search_rounded,
-                        size: 20,
-                        color: Color(0xFF425449),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: _searchController,
-                          onChanged: (value) =>
-                              setState(() => _searchQuery = value),
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 13.8,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFF14211A),
-                          ),
-                          decoration: InputDecoration(
-                            hintText: 'Search vehicle, route, or driver...',
-                            hintStyle: GoogleFonts.plusJakartaSans(
-                              fontSize: 13.8,
-                              fontWeight: FontWeight.w400,
-                              color: const Color(0xFF8C9790),
-                            ),
-                            border: InputBorder.none,
-                            isCollapsed: true,
-                          ),
-                        ),
-                      ),
-                      if (_searchQuery.isNotEmpty)
-                        GestureDetector(
+                      // Tapping empty map space dismisses the bottom badge card
+                      Positioned.fill(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
                           onTap: () {
-                            _searchController.clear();
-                            setState(() => _searchQuery = '');
+                            if (_selectedCode != null) {
+                              HapticFeedback.selectionClick();
+                              setState(() => _selectedCode = null);
+                            }
                           },
-                          child: const Icon(
-                            Icons.close_rounded,
-                            size: 18,
-                            color: Color(0xFF6B7D73),
+                          child: CustomPaint(
+                            painter: _HighlandEstateMapPainter(
+                              satelliteMode: _satelliteLayer,
+                            ),
                           ),
                         ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // 3. Interactive Highland Map Canvas + Overlays + Overlapping Telemetry Card
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    // Map Canvas Container
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(26),
-                      child: SizedBox(
-                        height: mapHeight,
-                        width: double.infinity,
-                        child: LayoutBuilder(
-                          builder: (context, mapConstraints) {
-                            return Stack(
-                              children: [
-                                // Terrain, roads, lake, A5 highway & active route
-                                Positioned.fill(
-                                  child: CustomPaint(
-                                    painter: _HighlandEstateMapPainter(
-                                      satelliteMode: _satelliteLayer,
-                                    ),
-                                  ),
-                                ),
+                      ),
 
                                 // Subtle Map Labels matching highland tea region
                                 Positioned(
@@ -450,7 +440,7 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView> {
                                 for (final pin in pins)
                                   _buildVehicleMarker(
                                     pin: pin,
-                                    isSelected: pin.code == activePin.code,
+                                    isSelected: pin.code == activePin?.code,
                                     mapWidth: mapConstraints.maxWidth,
                                     mapHeight: mapConstraints.maxHeight,
                                   ),
@@ -633,50 +623,110 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView> {
                                     ),
                                   ),
                                 ),
+
+                                // Slide-up Telemetry Card (shown ONLY when a vehicle is selected)
+                                Positioned(
+                                  left: 0,
+                                  right: 0,
+                                  bottom: 0,
+                                  child: IgnorePointer(
+                                    ignoring: activePin == null,
+                                    child: AnimatedSlide(
+                                      duration:
+                                          const Duration(milliseconds: 300),
+                                      curve: Curves.easeOutCubic,
+                                      offset: activePin != null
+                                          ? Offset.zero
+                                          : const Offset(0, 1.05),
+                                      child: AnimatedOpacity(
+                                        duration:
+                                            const Duration(milliseconds: 220),
+                                        opacity: activePin != null ? 1.0 : 0.0,
+                                        child: activePin == null
+                                            ? const SizedBox.shrink()
+                                            : _buildTelemetryBottomCard(
+                                                activePin,
+                                              ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ],
                             );
                           },
                         ),
                       ),
                     ),
-                  ],
-                ),
-              ),
+                  ),
+                ],
+              );
+  }
 
-              // 4. White Rounded Telemetry Sheet Card (overlaps map bottom slightly)
-              Transform.translate(
-                offset: const Offset(0, -14),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(28),
-                      border: Border.all(color: const Color(0xFFE5EFE8)),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x160E3B20),
-                          blurRadius: 22,
-                          offset: Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // Grabber handle
-                        Center(
-                          child: Container(
-                            width: 38,
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFD0DBD4),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
+  Widget _buildTelemetryBottomCard(AdminMapVehiclePin activePin) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: const Color(0xFFE5EFE8)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1C0E3B20),
+            blurRadius: 22,
+            offset: Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SingleChildScrollView(
+        physics: const ClampingScrollPhysics(),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Grabber handle (tap to dismiss) + close icon
+            Row(
+              children: [
+                const SizedBox(width: 28),
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _selectedCode = null);
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Center(
+                        child: Container(
+                          width: 38,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFD0DBD4),
+                            borderRadius: BorderRadius.circular(999),
                           ),
                         ),
-                        const SizedBox(height: 12),
+                      ),
+                    ),
+                  ),
+                ),
+                InkWell(
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _selectedCode = null);
+                  },
+                  child: const Padding(
+                    padding: EdgeInsets.all(4),
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: Color(0xFF6B7D73),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
 
                         // Vehicle Plate Row + Distance Pill
                         Row(
@@ -1033,13 +1083,7 @@ class _AdminLocationMapViewState extends State<AdminLocationMapView> {
                         ),
                       ],
                     ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+      ),
     );
   }
 

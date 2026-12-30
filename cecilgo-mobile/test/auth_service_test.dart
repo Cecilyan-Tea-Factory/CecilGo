@@ -522,6 +522,14 @@ void main() {
         expect(find.text('Location'), findsAtLeastNWidgets(1));
         expect(find.text('All Active (8)'), findsOneWidget);
         expect(find.text('Highland Sector'), findsOneWidget);
+
+        // Initially no vehicle is selected -> full map visible, telemetry card hidden
+        expect(find.text('WP-4901'), findsNothing);
+        expect(find.text('View Details'), findsNothing);
+
+        // Tap VC-401 pin -> telemetry card slides up from the bottom
+        await tester.tap(find.text('VC-401'));
+        await tester.pumpAndSettle();
         expect(find.text('WP-4901'), findsOneWidget);
         expect(find.text('Ruwan J.'), findsOneWidget);
         expect(find.text('Kalawana Rd'), findsOneWidget);
@@ -534,6 +542,11 @@ void main() {
         expect(find.text('SG LB-4821'), findsOneWidget);
         expect(find.text('Nimal B.'), findsOneWidget);
         expect(find.text('Pedro Tea Trail'), findsNWidgets(2));
+
+        // Tap close icon -> dismisses card back to full map
+        await tester.tap(find.byIcon(Icons.close_rounded));
+        await tester.pumpAndSettle();
+        expect(find.text('View Details'), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );
@@ -688,6 +701,27 @@ void main() {
         await tester.tap(find.text('20 min'));
         await tester.pumpAndSettle();
         expect(find.text('30 min'), findsOneWidget);
+
+        // Tap Personal Information -> opens mint edit popup with 4 pill fields & Save Changes
+        await tester.ensureVisible(find.text('Personal Information'));
+        await tester.tap(find.text('Personal Information'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Full Name'), findsOneWidget);
+        expect(find.text('Mobile Number'), findsOneWidget);
+        expect(find.text('Mail address'), findsOneWidget);
+        expect(find.text('Unique User ID'), findsOneWidget);
+        expect(find.text('+94'), findsOneWidget);
+        expect(find.text('Save Changes'), findsOneWidget);
+
+        // Edit Full Name and tap Save Changes -> updates Profile card live
+        await tester.enterText(
+          find.byType(TextField).first,
+          'Dumindu Samarakoon',
+        );
+        await tester.tap(find.text('Save Changes'));
+        await tester.pumpAndSettle();
+        expect(find.text('Dumindu Samarakoon'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
