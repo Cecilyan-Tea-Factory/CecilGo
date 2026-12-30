@@ -7,6 +7,8 @@ import '../../models/fleet_preview_models.dart';
 import '../../services/auth_service.dart';
 import '../../theme/cecilgo_colors.dart';
 import '../../theme/cecilgo_routes.dart';
+import '../../widgets/dashboard/admin_location_map_view.dart';
+import '../../widgets/dashboard/admin_vehicle_management_view.dart';
 import '../../widgets/dashboard/cecilgo_floating_bottom_bar.dart';
 import '../../widgets/dashboard/dashboard_fleet_cards.dart';
 import '../Startup, login and choosing screens/getstarted/welcome_screen.dart';
@@ -42,10 +44,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   bool get _isAdmin => widget.user.role.toLowerCase() == 'admin';
 
+  int get _reportsTabIndex => _isAdmin ? 3 : 4;
+  int get _profileTabIndex => _isAdmin ? 4 : 5;
+
   @override
   void initState() {
     super.initState();
-    _selectedTab = widget.initialTab.index;
+    _selectedTab = _isAdmin
+        ? switch (widget.initialTab) {
+            CecilGoNavTab.home => 0,
+            CecilGoNavTab.map => 1,
+            CecilGoNavTab.vehicle || CecilGoNavTab.drivers => 2,
+            CecilGoNavTab.reports => 3,
+            CecilGoNavTab.profile => 4,
+          }
+        : widget.initialTab.index;
     _alerts = List<FleetAlertItem>.from(CecilGoSampleFleet.alerts);
   }
 
@@ -113,20 +126,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final pages = _isAdmin
+        ? <Widget>[
+            _buildOverviewTab(),
+            _buildLiveMapTab(),
+            _buildFleetTab(),
+            _buildReportsAndAlertsTab(),
+            _buildProfileTab(),
+          ]
+        : <Widget>[
+            _buildOverviewTab(),
+            _buildLiveMapTab(),
+            _buildFleetTab(),
+            _buildDriversTab(),
+            _buildReportsAndAlertsTab(),
+            _buildProfileTab(),
+          ];
+
     return CecilGoSectionScaffold(
-      selectedIndex: _selectedTab,
+      selectedIndex: _selectedTab.clamp(0, pages.length - 1),
       onItemSelected: _selectTab,
       unreadAlertsCount: _unreadAlertCount,
+      isAdmin: _isAdmin,
       body: IndexedStack(
-        index: _selectedTab,
-        children: [
-          _buildOverviewTab(),
-          _buildLiveMapTab(),
-          _buildFleetTab(),
-          _buildDriversTab(),
-          _buildReportsAndAlertsTab(),
-          _buildProfileTab(),
-        ],
+        index: _selectedTab.clamp(0, pages.length - 1),
+        children: pages,
       ),
     );
   }
@@ -210,7 +234,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               const SizedBox(width: 8),
               InkWell(
-                onTap: () => _selectTab(CecilGoNavTab.profile.index),
+                onTap: () => _selectTab(_profileTabIndex),
                 borderRadius: BorderRadius.circular(999),
                 child: Tooltip(
                   message: 'Open Profile',
@@ -385,7 +409,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   icon: Icons.timer_outlined,
                   iconBg: const Color(0xFFFEF3D6),
                   iconColor: const Color(0xFF9E6600),
-                  onTap: () => _selectTab(4),
+                  onTap: () => _selectTab(_reportsTabIndex),
                 ),
               ),
             ],
@@ -416,7 +440,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   icon: Icons.notifications_active_outlined,
                   iconBg: const Color(0xFFFDE8E8),
                   iconColor: const Color(0xFFB42318),
-                  onTap: () => _selectTab(4),
+                  onTap: () => _selectTab(_reportsTabIndex),
                 ),
               ),
             ],
@@ -467,9 +491,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // TAB 1: LIVE MAP PREVIEW
+  // TAB 1: LIVE MAP / ADMIN LOCATION VIEW
   // ---------------------------------------------------------------------------
   Widget _buildLiveMapTab() {
+    if (_isAdmin) {
+      return const AdminLocationMapView();
+    }
+
     final vehicles = CecilGoSampleFleet.vehicles;
     final selected = vehicles[_selectedMapVehicleIndex];
 
@@ -643,9 +671,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // TAB 2: FLEET LIST & SEARCH
+  // TAB 2: FLEET LIST & SEARCH / ADMIN VEHICLE MANAGEMENT
   // ---------------------------------------------------------------------------
   Widget _buildFleetTab() {
+    if (_isAdmin) {
+      return const AdminVehicleManagementView();
+    }
+
     final items = _filteredVehicles;
 
     return Padding(

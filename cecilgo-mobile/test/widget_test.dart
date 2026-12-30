@@ -16,6 +16,7 @@ import 'package:flutter_application_1/screens/Startup, login and choosing screen
 import 'package:flutter_application_1/screens/dashboard/dashboard_screen.dart';
 import 'package:flutter_application_1/services/auth_service.dart';
 import 'package:flutter_application_1/services/token_storage.dart';
+import 'package:flutter_application_1/widgets/dashboard/cecilgo_floating_bottom_bar.dart';
 
 void main() {
   testWidgets('WelcomeScreen renders branding and CTA elements', (
@@ -554,6 +555,28 @@ void main() {
             fullName: 'John Perera',
             mobile: '+94 771234567',
             role: 'manager',
+            isActive: true,
+          ),
+        ),
+        const DashboardScreen(
+          initialTab: CecilGoNavTab.map,
+          user: CecilGoUser(
+            id: 'u2',
+            userId: 'ADM-01',
+            fullName: 'Factory Admin',
+            mobile: '+94 771234567',
+            role: 'admin',
+            isActive: true,
+          ),
+        ),
+        const DashboardScreen(
+          initialTab: CecilGoNavTab.vehicle,
+          user: CecilGoUser(
+            id: 'u3',
+            userId: 'ADM-01',
+            fullName: 'Factory Admin',
+            mobile: '+94 771234567',
+            role: 'admin',
             isActive: true,
           ),
         ),

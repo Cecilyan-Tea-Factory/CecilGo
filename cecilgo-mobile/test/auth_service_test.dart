@@ -373,10 +373,10 @@ void main() {
         expect(find.text('Cecilyan Tea Factory Fleet'), findsOneWidget);
         expect(find.text('MGR-40'), findsOneWidget);
 
-        // Switch to Live Map tab via floating bottom bar tooltip
-        await tester.tap(find.byTooltip('Live Map'));
+        // Switch to Location tab via floating bottom bar tooltip
+        await tester.tap(find.byTooltip('Location'));
         await tester.pumpAndSettle();
-        expect(find.text('Map'), findsOneWidget);
+        expect(find.text('Location'), findsOneWidget);
         expect(find.text('Live Fleet Map'), findsOneWidget);
 
         // Switch to Vehicle tab -> expands into green bordered "Vehicle" pill
@@ -414,46 +414,178 @@ void main() {
     );
 
     testWidgets(
-      'CecilGoFloatingBottomBar remains visible across all 6 screens for both Manager and Admin roles',
+      'CecilGoFloatingBottomBar shows 6 tabs for Manager and 5 tabs (with Management) for Admin',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(390, 844);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
 
-        for (final role in ['manager', 'admin']) {
-          await tester.pumpWidget(
-            MaterialApp(
-              home: DashboardScreen(
-                user: CecilGoUser(
-                  id: 'u-$role',
-                  userId: role == 'admin' ? 'ADM-01' : 'MGR-40',
-                  fullName: role == 'admin' ? 'Factory Admin' : 'Shift Manager',
-                  mobile: '+94 771234567',
-                  role: role,
-                  isActive: true,
-                ),
+        // Manager: 6 tabs
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: DashboardScreen(
+              user: CecilGoUser(
+                id: 'u-manager',
+                userId: 'MGR-40',
+                fullName: 'Shift Manager',
+                mobile: '+94 771234567',
+                role: 'manager',
+                isActive: true,
               ),
             ),
-          );
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byTooltip('Management'), findsNothing);
+        for (final tab in CecilGoNavTab.values) {
+          await tester.tap(find.byTooltip(tab.tooltip));
           await tester.pumpAndSettle();
 
-          for (final tab in CecilGoNavTab.values) {
-            await tester.tap(find.byTooltip(tab.tooltip));
-            await tester.pumpAndSettle();
-
-            expect(
-              find.byType(CecilGoFloatingBottomBar),
-              findsOneWidget,
-              reason: 'Bottom bar missing for $role on ${tab.label}',
-            );
-            expect(
-              find.text(tab.label),
-              findsOneWidget,
-              reason: 'Active liquid pill label missing for $role on ${tab.label}',
-            );
-          }
-          expect(tester.takeException(), isNull);
+          expect(
+            find.byType(CecilGoFloatingBottomBar),
+            findsOneWidget,
+            reason: 'Bottom bar missing for manager on ${tab.label}',
+          );
+          expect(
+            find.text(tab.label),
+            findsAtLeastNWidgets(1),
+            reason: 'Active liquid pill label missing for manager on ${tab.label}',
+          );
         }
+        expect(tester.takeException(), isNull);
+
+        // Admin: 5 tabs (Home, Location, Management, Reports, Profile)
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: DashboardScreen(
+              user: CecilGoUser(
+                id: 'u-admin',
+                userId: 'ADM-01',
+                fullName: 'Factory Admin',
+                mobile: '+94 771234567',
+                role: 'admin',
+                isActive: true,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byTooltip('Vehicle'), findsNothing);
+        expect(find.byTooltip('Drivers'), findsNothing);
+        for (final label in ['Home', 'Location', 'Management', 'Reports', 'Profile']) {
+          await tester.tap(find.byTooltip(label));
+          await tester.pumpAndSettle();
+
+          expect(
+            find.byType(CecilGoFloatingBottomBar),
+            findsOneWidget,
+            reason: 'Bottom bar missing for admin on $label',
+          );
+          expect(
+            find.text(label),
+            findsAtLeastNWidgets(1),
+            reason: 'Active liquid pill label missing for admin on $label',
+          );
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Admin Location map screen displays highland map, telemetry card, and updates on marker tap',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: DashboardScreen(
+              initialTab: CecilGoNavTab.map,
+              user: CecilGoUser(
+                id: 'u-admin',
+                userId: 'ADM-01',
+                fullName: 'Factory Admin',
+                mobile: '+94 771234567',
+                role: 'admin',
+                isActive: true,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Location'), findsAtLeastNWidgets(1));
+        expect(find.text('All Active (8)'), findsOneWidget);
+        expect(find.text('Highland Sector'), findsOneWidget);
+        expect(find.text('WP-4901'), findsOneWidget);
+        expect(find.text('Ruwan J.'), findsOneWidget);
+        expect(find.text('Kalawana Rd'), findsOneWidget);
+        expect(find.text('2.45 L'), findsOneWidget);
+        expect(find.text('View Details'), findsOneWidget);
+
+        // Tap another vehicle pin (VC-201) -> telemetry card updates live
+        await tester.tap(find.text('VC-201'));
+        await tester.pumpAndSettle();
+        expect(find.text('SG LB-4821'), findsOneWidget);
+        expect(find.text('Nimal B.'), findsOneWidget);
+        expect(find.text('Pedro Tea Trail'), findsNWidgets(2));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Admin Management vehicle screen supports fuel auto-fill, User toggle, and status filters',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: DashboardScreen(
+              initialTab: CecilGoNavTab.vehicle,
+              user: CecilGoUser(
+                id: 'u-admin',
+                userId: 'ADM-01',
+                fullName: 'Factory Admin',
+                mobile: '+94 771234567',
+                role: 'admin',
+                isActive: true,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Management'), findsOneWidget);
+        expect(find.text('WP-2081'), findsOneWidget);
+        expect(find.text('Cargo Truck'), findsOneWidget);
+        expect(find.text('Log Fuel Fill'), findsOneWidget);
+        expect(find.text('Recent Entries (Auto-fill)'), findsOneWidget);
+        expect(find.text('Save Fuel Record'), findsOneWidget);
+
+        // Tap "42.0 L" recent entry -> auto-fills fuel volume
+        await tester.ensureVisible(find.text('42.0 L'));
+        await tester.tap(find.text('42.0 L'));
+        await tester.pumpAndSettle();
+
+        // Save fuel record
+        await tester.ensureVisible(find.text('Save Fuel Record'));
+        await tester.tap(find.text('Save Fuel Record'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Saved 42.0 L fuel record for WP-2081.'),
+          findsOneWidget,
+        );
+
+        // Switch segmented toggle to User
+        await tester.tap(find.text('User'));
+        await tester.pumpAndSettle();
+        expect(find.text('Ruwan Jayasinghe'), findsOneWidget);
+        expect(tester.takeException(), isNull);
       },
     );
   });

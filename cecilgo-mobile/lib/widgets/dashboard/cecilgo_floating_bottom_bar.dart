@@ -10,7 +10,7 @@ import '../../theme/cecilgo_colors.dart';
 /// Shared navigation tabs for both Manager and Admin sections of CecilGo.
 enum CecilGoNavTab {
   home(label: 'Home', tooltip: 'Home'),
-  map(label: 'Map', tooltip: 'Live Map'),
+  map(label: 'Location', tooltip: 'Location'),
   vehicle(label: 'Vehicle', tooltip: 'Vehicle'),
   drivers(label: 'Drivers', tooltip: 'Drivers'),
   reports(label: 'Reports', tooltip: 'Reports'),
@@ -26,8 +26,9 @@ enum CecilGoNavTab {
 }
 
 /// Reusable page scaffold that keeps the liquid-morphing
-/// [CecilGoFloatingBottomBar] visible across all Manager and Admin section
-/// screens with consistent mint background framing and safe areas.
+/// [CecilGoFloatingBottomBar] visible across all Manager (6 tabs) and Admin
+/// (5 tabs) section screens with consistent mint background framing and safe
+/// areas.
 class CecilGoSectionScaffold extends StatelessWidget {
   const CecilGoSectionScaffold({
     super.key,
@@ -35,12 +36,14 @@ class CecilGoSectionScaffold extends StatelessWidget {
     required this.onItemSelected,
     required this.body,
     this.unreadAlertsCount = 0,
+    this.isAdmin = false,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onItemSelected;
   final Widget body;
   final int unreadAlertsCount;
+  final bool isAdmin;
 
   @override
   Widget build(BuildContext context) {
@@ -74,25 +77,32 @@ class CecilGoSectionScaffold extends StatelessWidget {
         selectedIndex: selectedIndex,
         onItemSelected: onItemSelected,
         unreadAlertsCount: unreadAlertsCount,
+        isAdmin: isAdmin,
       ),
     );
   }
 }
 
 /// Floating capsule bottom navigation bar for CecilGo featuring a fluid
-/// liquid-droplet morphing pill transition across all 6 tabs:
-/// Home | Map | Vehicle | Drivers | Reports | Profile
+/// liquid-droplet morphing pill transition.
+///
+/// - **Manager section (`isAdmin: false`) — 6 tabs**:
+///   Home | Location | Vehicle | Drivers | Reports | Profile
+/// - **Admin section (`isAdmin: true`) — 5 tabs**:
+///   Home | Location | Management | Reports | Profile
 class CecilGoFloatingBottomBar extends StatefulWidget {
   const CecilGoFloatingBottomBar({
     super.key,
     required this.selectedIndex,
     required this.onItemSelected,
     this.unreadAlertsCount = 0,
+    this.isAdmin = false,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onItemSelected;
   final int unreadAlertsCount;
+  final bool isAdmin;
 
   @override
   State<CecilGoFloatingBottomBar> createState() =>
@@ -170,40 +180,74 @@ class _CecilGoFloatingBottomBarState extends State<CecilGoFloatingBottomBar>
 
   @override
   Widget build(BuildContext context) {
-    final items = <_BottomBarTabSpec>[
-      const _BottomBarTabSpec(
-        label: 'Home',
-        tooltip: 'Home',
-        icon: Icons.home_rounded,
-      ),
-      const _BottomBarTabSpec(
-        label: 'Map',
-        tooltip: 'Live Map',
-        icon: Icons.location_on_outlined,
-      ),
-      const _BottomBarTabSpec(
-        label: 'Vehicle',
-        tooltip: 'Vehicle',
-        icon: Icons.local_shipping_outlined,
-      ),
-      const _BottomBarTabSpec(
-        label: 'Drivers',
-        tooltip: 'Drivers',
-        icon: Icons.groups_rounded,
-      ),
-      _BottomBarTabSpec(
-        label: 'Reports',
-        tooltip: 'Reports',
-        customIconBuilder: (color, size) =>
-            _AscendingBarsIcon(color: color, size: size),
-        showDot: widget.unreadAlertsCount > 0,
-      ),
-      const _BottomBarTabSpec(
-        label: 'Profile',
-        tooltip: 'Profile',
-        icon: Icons.person_outline_rounded,
-      ),
-    ];
+    final items = widget.isAdmin
+        ? <_BottomBarTabSpec>[
+            const _BottomBarTabSpec(
+              label: 'Home',
+              tooltip: 'Home',
+              icon: Icons.home_rounded,
+            ),
+            const _BottomBarTabSpec(
+              label: 'Location',
+              tooltip: 'Location',
+              icon: Icons.location_on_outlined,
+            ),
+            const _BottomBarTabSpec(
+              label: 'Management',
+              tooltip: 'Management',
+              icon: Icons.business_center_outlined,
+            ),
+            _BottomBarTabSpec(
+              label: 'Reports',
+              tooltip: 'Reports',
+              customIconBuilder: (color, size) =>
+                  _AscendingBarsIcon(color: color, size: size),
+              showDot: widget.unreadAlertsCount > 0,
+            ),
+            const _BottomBarTabSpec(
+              label: 'Profile',
+              tooltip: 'Profile',
+              icon: Icons.person_outline_rounded,
+            ),
+          ]
+        : <_BottomBarTabSpec>[
+            const _BottomBarTabSpec(
+              label: 'Home',
+              tooltip: 'Home',
+              icon: Icons.home_rounded,
+            ),
+            const _BottomBarTabSpec(
+              label: 'Location',
+              tooltip: 'Location',
+              icon: Icons.location_on_outlined,
+            ),
+            const _BottomBarTabSpec(
+              label: 'Vehicle',
+              tooltip: 'Vehicle',
+              icon: Icons.local_shipping_outlined,
+            ),
+            const _BottomBarTabSpec(
+              label: 'Drivers',
+              tooltip: 'Drivers',
+              icon: Icons.groups_rounded,
+            ),
+            _BottomBarTabSpec(
+              label: 'Reports',
+              tooltip: 'Reports',
+              customIconBuilder: (color, size) =>
+                  _AscendingBarsIcon(color: color, size: size),
+              showDot: widget.unreadAlertsCount > 0,
+            ),
+            const _BottomBarTabSpec(
+              label: 'Profile',
+              tooltip: 'Profile',
+              icon: Icons.person_outline_rounded,
+            ),
+          ];
+
+    final maxIndex = items.length - 1;
+    final safeFrom = _fromIndex.clamp(0, maxIndex);
+    final safeTo = _toIndex.clamp(0, maxIndex);
 
     return SafeArea(
       top: false,
@@ -246,12 +290,12 @@ class _CecilGoFloatingBottomBarState extends State<CecilGoFloatingBottomBar>
                   final fromSlots = _computeSlotRects(
                     trackWidth,
                     items.length,
-                    _fromIndex,
+                    safeFrom,
                   );
                   final toSlots = _computeSlotRects(
                     trackWidth,
                     items.length,
-                    _toIndex,
+                    safeTo,
                   );
 
                   return AnimatedBuilder(
@@ -259,8 +303,8 @@ class _CecilGoFloatingBottomBarState extends State<CecilGoFloatingBottomBar>
                     builder: (context, _) {
                       final t = _controller.value;
                       final slotT = Curves.easeInOutCubic.transform(t);
-                      final movingRight = _toIndex >= _fromIndex;
-                      final travelSpan = (_toIndex - _fromIndex).abs();
+                      final movingRight = safeTo >= safeFrom;
+                      final travelSpan = (safeTo - safeFrom).abs();
 
                       // Asymmetric lead & trail curves create genuine liquid
                       // stretching: leading edge rushes ahead with a soft
@@ -276,8 +320,8 @@ class _CecilGoFloatingBottomBarState extends State<CecilGoFloatingBottomBar>
                               ((t - 0.14) / 0.86).clamp(0.0, 1.0),
                             );
 
-                      final startSlot = fromSlots[_fromIndex];
-                      final endSlot = toSlots[_toIndex];
+                      final startSlot = fromSlots[safeFrom];
+                      final endSlot = toSlots[safeTo];
                       final startLeft = startSlot.left + 2;
                       final startRight = startSlot.left + startSlot.width - 2;
                       final endLeft = endSlot.left + 2;
