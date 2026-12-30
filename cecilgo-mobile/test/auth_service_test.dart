@@ -749,6 +749,18 @@ void main() {
         await tester.tap(find.text('Save Changes'));
         await tester.pumpAndSettle();
         expect(find.text('Language updated to Tamil.'), findsOneWidget);
+
+        // Tap Privacy & Security -> opens scrollable mint policy popup
+        await tester.ensureVisible(find.text('Privacy & Security'));
+        await tester.tap(find.text('Privacy & Security'));
+        await tester.pumpAndSettle();
+        expect(find.text('1. What Information We Collect'), findsOneWidget);
+        expect(find.text('2. Shift-Only Tracking Guarantee'), findsOneWidget);
+        expect(find.text('4. Security & Data Protection'), findsOneWidget);
+        expect(
+          find.text('5. Data Retention & Your Rights (PDPA Alignment)'),
+          findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
       },
     );

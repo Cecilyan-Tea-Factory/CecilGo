@@ -389,83 +389,203 @@ class _AdminProfileViewState extends State<AdminProfileView> {
     );
   }
 
-  void _showInfoSheet(String title, List<({String label, String value})> rows) {
+  void _showPrivacySecuritySheet() {
     HapticFeedback.selectionClick();
     CecilGoRoutes.showBlurredSheet<void>(
       context,
-      barrierLabel: title,
+      barrierLabel: 'Privacy & Security',
       builder: (sheetContext) {
+        final bottomSafe = MediaQuery.paddingOf(sheetContext).bottom;
+        final maxSheetHeight = MediaQuery.sizeOf(sheetContext).height * 0.80;
+
         return Material(
-          color: Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(22, 12, 22, 24),
+          color: Colors.transparent,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 460,
+              maxHeight: maxSheetHeight,
+            ),
+            child: Container(
+              width: double.infinity,
+              decoration: const BoxDecoration(
+                color: Color(0xFFE7F3EB),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Color(0x33071F11),
+                    blurRadius: 28,
+                    offset: Offset(0, -6),
+                  ),
+                ],
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const SizedBox(height: 12),
+                  // Top centered grabber handle
                   Center(
                     child: Container(
-                      width: 40,
-                      height: 4,
+                      width: 140,
+                      height: 3.5,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFCAD7CF),
-                        borderRadius: BorderRadius.circular(2),
+                        color: const Color(0xFF9EA8A1),
+                        borderRadius: BorderRadius.circular(999),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
+                  // Title
                   Text(
-                    title,
+                    'Privacy & Security',
+                    textAlign: TextAlign.center,
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
-                      color: const Color(0xFF0E2919),
+                      color: const Color(0xFF14211A),
+                      letterSpacing: -0.25,
                     ),
                   ),
                   const SizedBox(height: 12),
-                  for (final row in rows) ...[
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 11,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF4F9F6),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFE0ECE4)),
-                      ),
-                      child: Row(
+                  // Scrollable Privacy Policy content
+                  Flexible(
+                    child: SingleChildScrollView(
+                      physics: const BouncingScrollPhysics(),
+                      padding: EdgeInsets.fromLTRB(22, 2, 22, 26 + bottomSafe),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            row.label,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: const Color(0xFF5D7065),
+                          Text.rich(
+                            TextSpan(
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                color: const Color(0xFF283A30),
+                                height: 1.48,
+                              ),
+                              children: const [
+                                TextSpan(text: 'CecilGo is built to keep '),
+                                TextSpan(
+                                  text: 'Cecilyan Tea Factory\'s',
+                                  style: TextStyle(fontWeight: FontWeight.w800),
+                                ),
+                                TextSpan(
+                                  text:
+                                      ' fleet operations safe, efficient, and transparent while respecting driver privacy. Below is how your data is collected, used, and protected.',
+                                ),
+                              ],
                             ),
                           ),
-                          const Spacer(),
-                          Flexible(
-                            child: Text(
-                              row.value,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.right,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 13.2,
-                                fontWeight: FontWeight.w700,
-                                color: const Color(0xFF102A1B),
+                          const SizedBox(height: 14),
+                          const _PolicySection(
+                            heading: '1. What Information We Collect',
+                            bullets: [
+                              (
+                                title: 'Active Shift Telemetry',
+                                body:
+                                    'Real-time GPS coordinates, vehicle speed, heading, and movement status (moving vs. idle).',
                               ),
-                            ),
+                              (
+                                title: 'Trip & Fuel Records',
+                                body:
+                                    'Trip start/end timestamps, route distance covered, fuel refill logs, and operational alerts (such as prolonged idling or overspeeding).',
+                              ),
+                              (
+                                title: 'Profile & Vehicle Details',
+                                body:
+                                    'Your name, employee/driver ID, contact number, and assigned lorry registration number.',
+                              ),
+                              (
+                                title: 'No Personal Device Access',
+                                body:
+                                    'CecilGo never accesses your personal contacts, photos, messages, call logs, or non-work apps.',
+                              ),
+                            ],
+                          ),
+                          const _PolicySection(
+                            heading: '2. Shift-Only Tracking Guarantee',
+                            bullets: [
+                              (
+                                title: 'Active Duty Only',
+                                body:
+                                    'Location tracking begins only when you sign in and start an active transport shift.',
+                              ),
+                              (
+                                title: 'Automatic Off-Duty Stop',
+                                body:
+                                    'The moment you end your shift or log out, GPS tracking stops automatically. Your personal off-hours travel is never recorded or monitored.',
+                              ),
+                            ],
+                          ),
+                          const _PolicySection(
+                            heading: '3. How Your Data Is Used',
+                            bullets: [
+                              (
+                                title: 'Fleet Coordination',
+                                body:
+                                    'Helps factory dispatchers monitor live vehicle progress and manage schedules smoothly.',
+                              ),
+                              (
+                                title: 'Fuel & Route Efficiency',
+                                body:
+                                    'Identifies fuel consumption patterns, unnecessary idle time, and route bottlenecks to reduce operating costs.',
+                              ),
+                              (
+                                title: 'Driver & Vehicle Safety',
+                                body:
+                                    'Supports timely maintenance scheduling and flags hazardous driving conditions or route deviations early.',
+                              ),
+                            ],
+                          ),
+                          const _PolicySection(
+                            heading: '4. Security & Data Protection',
+                            bullets: [
+                              (
+                                title: 'Encrypted Communications',
+                                body:
+                                    'All GPS data, login sessions, and dashboard requests are secured with end-to-end TLS encryption to prevent interception over mobile networks.',
+                              ),
+                              (
+                                title: 'Encrypted Storage & Passwords',
+                                body:
+                                    'Account passwords are cryptographically hashed, and stored fleet records are protected with database-level encryption.',
+                              ),
+                              (
+                                title: 'Strict Role-Based Access',
+                                body:
+                                    'Only authorized Cecilyan Tea Factory supervisors and administrators can view fleet analytics. Drivers can view only their own shift history and vehicle logs.',
+                              ),
+                              (
+                                title: 'Audit Accountability',
+                                body:
+                                    'Every administrative view or edit to trip and fuel records is logged with user and timestamp details.',
+                              ),
+                            ],
+                          ),
+                          const _PolicySection(
+                            heading:
+                                '5. Data Retention & Your Rights (PDPA Alignment)',
+                            bullets: [
+                              (
+                                title: 'Limited Retention',
+                                body:
+                                    'Detailed route breadcrumb logs are retained for 90 days for operational audits and fuel reconciliation, after which only summarized trip distances and fuel totals are kept.',
+                              ),
+                              (
+                                title: 'No Third-Party Selling',
+                                body:
+                                    'Your data is never sold, rented, or shared with advertisers or external parties.',
+                              ),
+                              (
+                                title: 'Access & Corrections',
+                                body:
+                                    'In alignment with Sri Lanka\'s Personal Data Protection Act (PDPA), you may request a copy of your recorded trip logs or ask factory administrators to correct any inaccurate profile or fuel entries.',
+                              ),
+                            ],
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 8),
-                  ],
+                  ),
                 ],
               ),
             ),
@@ -731,11 +851,7 @@ class _AdminProfileViewState extends State<AdminProfileView> {
               _MenuRowTile(
                 icon: Icons.security_rounded,
                 label: 'Privacy & Security',
-                onTap: () => _showInfoSheet('Privacy & Security', [
-                  (label: 'Authentication', value: 'JWT + bcrypt'),
-                  (label: 'Session Guard', value: 'Active'),
-                  (label: 'Account Lockout', value: '5 failed attempts'),
-                ]),
+                onTap: _showPrivacySecuritySheet,
               ),
             ],
           ),
@@ -1403,6 +1519,75 @@ class _SheetPillField extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _PolicySection extends StatelessWidget {
+  const _PolicySection({
+    required this.heading,
+    required this.bullets,
+  });
+
+  final String heading;
+  final List<({String title, String body})> bullets;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            heading,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 12.2,
+              fontWeight: FontWeight.w800,
+              color: const Color(0xFF14211A),
+            ),
+          ),
+          const SizedBox(height: 6),
+          for (final item in bullets) ...[
+            Padding(
+              padding: const EdgeInsets.only(left: 6, bottom: 5),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '•  ',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: const Color(0xFF14211A),
+                      height: 1.45,
+                    ),
+                  ),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11.6,
+                          fontWeight: FontWeight.w500,
+                          color: const Color(0xFF283A30),
+                          height: 1.45,
+                        ),
+                        children: [
+                          TextSpan(
+                            text: '${item.title}: ',
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          TextSpan(text: item.body),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
