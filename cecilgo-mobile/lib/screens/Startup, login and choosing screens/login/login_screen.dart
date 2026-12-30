@@ -56,6 +56,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
   final TextEditingController _identifierController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+  final FocusNode _identifierFocusNode = FocusNode();
+  final FocusNode _passwordFocusNode = FocusNode();
 
   late CecilGoRole _selectedRole;
   _LoginIdentifierMode _identifierMode = _LoginIdentifierMode.userId;
@@ -63,6 +65,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _rememberDevice = true;
   bool _submitted = false;
   bool _isSubmitting = false;
+  bool _hasCredentialFailure = false;
   String? _identifierError;
   String? _passwordError;
 
@@ -76,6 +79,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
+    _identifierFocusNode.dispose();
+    _passwordFocusNode.dispose();
     _identifierController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -94,6 +99,9 @@ class _LoginScreenState extends State<LoginScreen> {
     return value.length >= 8 && _specialCharRegex.hasMatch(value);
   }
 
+  String get _roleUserIdExample =>
+      _selectedRole == CecilGoRole.admin ? 'ADM5643' : 'MGR034';
+
   String? _validateIdentifier(String raw) {
     final value = raw.trim();
     if (_identifierMode == _LoginIdentifierMode.mobile) {
@@ -111,7 +119,7 @@ class _LoginScreenState extends State<LoginScreen> {
       return 'Enter your User ID.';
     }
     if (!_uniqueIdRegex.hasMatch(value)) {
-      return 'Use an ID with letters & numbers (e.g. MGR-40).';
+      return 'Use an ID with letters & numbers (e.g. $_roleUserIdExample).';
     }
     return null;
   }
@@ -123,7 +131,39 @@ class _LoginScreenState extends State<LoginScreen> {
       _identifierMode = mode;
       _identifierController.clear();
       _identifierError = null;
+      _hasCredentialFailure = false;
     });
+  }
+
+  String _formatCredentialErrorMessage(ApiException e) {
+    int? remainingAttempts;
+    if (e.details is Map && e.details['remainingAttempts'] is num) {
+      remainingAttempts = (e.details['remainingAttempts'] as num).toInt();
+    } else {
+      final match = RegExp(
+        r'(\d+)\s+attempt\(s\)\s+remaining',
+      ).firstMatch(e.message);
+      if (match != null) {
+        remainingAttempts = int.tryParse(match.group(1) ?? '');
+      }
+    }
+
+    if (e.code == 'ACCOUNT_LOCKED' || remainingAttempts == 0) {
+      return 'Too many failed attempts. Try again shortly or tap Forgot Password.';
+    }
+
+    final prefix = _identifierMode == _LoginIdentifierMode.mobile
+        ? 'Incorrect mobile number or password.'
+        : 'Incorrect User ID or password.';
+
+    if (remainingAttempts != null && remainingAttempts > 0) {
+      final attemptsLabel = remainingAttempts == 1
+          ? '1 attempt left'
+          : '$remainingAttempts attempts left';
+      return '$prefix $attemptsLabel.';
+    }
+
+    return prefix;
   }
 
   String? _validatePassword(String value) {
@@ -138,19 +178,30 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _handleSubmit() async {
     if (_isSubmitting) return;
-    FocusScope.of(context).unfocus();
     final idErr = _validateIdentifier(_identifierController.text);
     final pwErr = _validatePassword(_passwordController.text);
 
     setState(() {
       _submitted = true;
+      _hasCredentialFailure = false;
       _identifierError = idErr;
       _passwordError = pwErr;
     });
 
-    if (idErr != null || pwErr != null) {
+    if (idErr != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _identifierFocusNode.requestFocus();
+      });
       return;
     }
+    if (pwErr != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _passwordFocusNode.requestFocus();
+      });
+      return;
+    }
+
+    FocusManager.instance.primaryFocus?.unfocus();
 
     final String formattedIdentifier;
     if (_identifierMode == _LoginIdentifierMode.mobile) {
@@ -214,25 +265,42 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     } on ApiException catch (e) {
       if (!mounted) return;
+      final isIdentifierError =
+          e.code == 'INVALID_USER_ID' || e.code == 'INVALID_MOBILE';
+      final isCredentialError =
+          e.code == 'INVALID_CREDENTIALS' || e.code == 'ACCOUNT_LOCKED';
       setState(() {
-        if (e.code == 'INVALID_USER_ID' || e.code == 'INVALID_MOBILE') {
+        if (isIdentifierError) {
           _identifierError = e.message;
-        } else if (e.code == 'INVALID_CREDENTIALS') {
+        } else if (isCredentialError) {
+          _hasCredentialFailure = true;
+          _passwordError = _formatCredentialErrorMessage(e);
+        } else {
           _passwordError = e.message;
         }
       });
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              e.message,
-              style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w500),
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (isIdentifierError) {
+          _identifierFocusNode.requestFocus();
+        } else {
+          _passwordFocusNode.requestFocus();
+        }
+      });
+      if (!isCredentialError && !isIdentifierError) {
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                e.message,
+                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w500),
+              ),
+              backgroundColor: const Color(0xFFB42318),
+              behavior: SnackBarBehavior.floating,
             ),
-            backgroundColor: const Color(0xFFB42318),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+          );
+      }
     } finally {
       if (mounted) {
         setState(() => _isSubmitting = false);
@@ -482,10 +550,16 @@ class _LoginScreenState extends State<LoginScreen> {
                           if (_identifierMode == _LoginIdentifierMode.mobile)
                             SriLankaMobileField(
                               controller: _identifierController,
-                              isValid: identifierValid,
+                              focusNode: _identifierFocusNode,
+                              isValid:
+                                  identifierValid && !_hasCredentialFailure,
                               errorText: _identifierError,
                               onChanged: (value) {
                                 setState(() {
+                                  if (_hasCredentialFailure) {
+                                    _hasCredentialFailure = false;
+                                    _passwordError = null;
+                                  }
                                   if (_submitted) {
                                     _identifierError =
                                         _validateIdentifier(value);
@@ -498,26 +572,32 @@ class _LoginScreenState extends State<LoginScreen> {
                               label: 'User ID',
                               requirementLabel: 'REQUIRED',
                               controller: _identifierController,
-                              hintText: 'MGR-40',
+                              focusNode: _identifierFocusNode,
+                              hintText: _roleUserIdExample,
                               prefixIcon: Icons.badge_outlined,
                               keyboardType: TextInputType.text,
                               textInputAction: TextInputAction.next,
                               errorText: _identifierError,
                               onChanged: (value) {
                                 setState(() {
+                                  if (_hasCredentialFailure) {
+                                    _hasCredentialFailure = false;
+                                    _passwordError = null;
+                                  }
                                   if (_submitted) {
                                     _identifierError =
                                         _validateIdentifier(value);
                                   }
                                 });
                               },
-                              suffixWidget: identifierValid
-                                  ? const Icon(
-                                      Icons.check_circle_rounded,
-                                      color: Color(0xFF157A3D),
-                                      size: 20,
-                                    )
-                                  : null,
+                              suffixWidget:
+                                  (identifierValid && !_hasCredentialFailure)
+                                      ? const Icon(
+                                          Icons.check_circle_rounded,
+                                          color: Color(0xFF157A3D),
+                                          size: 20,
+                                        )
+                                      : null,
                             ),
 
                           const SizedBox(height: 18),
@@ -527,14 +607,16 @@ class _LoginScreenState extends State<LoginScreen> {
                             label: 'Password',
                             requirementLabel: '8+ CHARS & 1 SPECIAL',
                             controller: _passwordController,
+                            focusNode: _passwordFocusNode,
                             hintText: 'Enter your password',
                             prefixIcon: Icons.lock_outline_rounded,
                             obscureText: _obscurePassword,
                             textInputAction: TextInputAction.done,
                             errorText: _passwordError,
                             onChanged: (value) {
-                              if (_submitted) {
+                              if (_submitted || _hasCredentialFailure) {
                                 setState(() {
+                                  _hasCredentialFailure = false;
                                   _passwordError = _validatePassword(value);
                                 });
                               }
@@ -545,6 +627,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 setState(() {
                                   _obscurePassword = !_obscurePassword;
                                 });
+                                _passwordFocusNode.requestFocus();
                               },
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints(

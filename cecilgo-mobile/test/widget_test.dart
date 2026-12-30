@@ -209,10 +209,10 @@ void main() {
 
     await tester.tap(find.text('User ID'));
     await tester.pumpAndSettle();
-    expect(find.text('MGR-40'), findsOneWidget);
+    expect(find.text('ADM5643'), findsOneWidget);
 
     // Enter valid Unique ID and valid password (8+ chars + 1 special)
-    await tester.enterText(find.byType(TextField).at(0), 'MGR-40');
+    await tester.enterText(find.byType(TextField).at(0), 'ADM5643');
     await tester.enterText(find.byType(TextField).at(1), 'Tea@2026');
     await tester.pumpAndSettle();
 
@@ -230,7 +230,7 @@ void main() {
 
     expect(submittedPayload, {
       'role': 'admin',
-      'identifier': 'MGR-40',
+      'identifier': 'ADM5643',
       'password': 'Tea@2026',
       'rememberDevice': true,
     });
@@ -551,7 +551,7 @@ void main() {
         const DashboardScreen(
           user: CecilGoUser(
             id: 'u1',
-            userId: 'MGR-40',
+            userId: 'MGR034',
             fullName: 'John Perera',
             mobile: '+94 771234567',
             role: 'manager',
