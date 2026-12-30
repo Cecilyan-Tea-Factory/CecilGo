@@ -7,6 +7,7 @@ import '../../models/fleet_preview_models.dart';
 import '../../services/auth_service.dart';
 import '../../theme/cecilgo_colors.dart';
 import '../../theme/cecilgo_routes.dart';
+import '../../widgets/cecilgo_logo_mark_welcomescreen.dart';
 import '../../widgets/dashboard/admin_location_map_view.dart';
 import '../../widgets/dashboard/admin_profile_view.dart';
 import '../../widgets/dashboard/admin_reports_history_view.dart';
@@ -173,10 +174,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
       physics: const BouncingScrollPhysics(
         parent: AlwaysScrollableScrollPhysics(),
       ),
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 100),
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 100),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (_isAdmin) ...[
+            // Top Brand Header matching Admin Location / Management / Reports / Profile
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Row(
+                children: [
+                  const CecilGoLogoMark(width: 28),
+                  const SizedBox(width: 10),
+                  Text(
+                    'CecilGo',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: const Color(0xFF0E4722),
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+
           // Top Header: Greeting + Role Badge + Profile Action
           Row(
             children: [

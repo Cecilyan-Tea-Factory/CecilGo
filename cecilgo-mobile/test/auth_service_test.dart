@@ -459,6 +459,7 @@ void main() {
         await tester.pumpWidget(
           const MaterialApp(
             home: DashboardScreen(
+              key: ValueKey('admin-dashboard'),
               user: CecilGoUser(
                 id: 'u-admin',
                 userId: 'ADM-01',
@@ -474,6 +475,7 @@ void main() {
 
         expect(find.byTooltip('Vehicle'), findsNothing);
         expect(find.byTooltip('Drivers'), findsNothing);
+        expect(find.text('CecilGo'), findsOneWidget);
         for (final label in ['Home', 'Location', 'Management', 'Reports', 'Profile']) {
           await tester.tap(find.byTooltip(label));
           await tester.pumpAndSettle();
