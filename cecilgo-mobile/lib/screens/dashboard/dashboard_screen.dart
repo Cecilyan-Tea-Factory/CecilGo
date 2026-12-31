@@ -139,7 +139,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       selectedIndex: _selectedTab.clamp(0, pages.length - 1),
       onItemSelected: _selectTab,
       unreadAlertsCount: _unreadAlertCount,
-      isAdmin: true,
+      isAdmin: _isAdmin,
       body: IndexedStack(
         index: _selectedTab.clamp(0, pages.length - 1),
         children: pages,
