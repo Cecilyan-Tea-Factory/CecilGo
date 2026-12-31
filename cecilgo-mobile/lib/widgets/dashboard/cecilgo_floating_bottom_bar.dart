@@ -26,7 +26,7 @@ enum CecilGoNavTab {
 }
 
 /// Reusable page scaffold that keeps the liquid-morphing
-/// [CecilGoFloatingBottomBar] visible across all Manager (6 tabs) and Admin
+/// [CecilGoFloatingBottomBar] visible across all Manager (5 tabs) and Admin
 /// (5 tabs) section screens with consistent mint background framing and safe
 /// areas.
 class CecilGoSectionScaffold extends StatelessWidget {
@@ -86,8 +86,8 @@ class CecilGoSectionScaffold extends StatelessWidget {
 /// Floating capsule bottom navigation bar for CecilGo featuring a fluid
 /// liquid-droplet morphing pill transition.
 ///
-/// - **Manager section (`isAdmin: false`) — 6 tabs**:
-///   Home | Location | Vehicle | Drivers | Reports | Profile
+/// - **Manager section (`isAdmin: false`) — 5 tabs**:
+///   Home | Location | Vehicle | Reports | Profile
 /// - **Admin section (`isAdmin: true`) — 5 tabs**:
 ///   Home | Location | Management | Reports | Profile
 class CecilGoFloatingBottomBar extends StatefulWidget {
@@ -225,11 +225,6 @@ class _CecilGoFloatingBottomBarState extends State<CecilGoFloatingBottomBar>
               label: 'Vehicle',
               tooltip: 'Vehicle',
               icon: Icons.local_shipping_outlined,
-            ),
-            const _BottomBarTabSpec(
-              label: 'Drivers',
-              tooltip: 'Drivers',
-              icon: Icons.groups_rounded,
             ),
             _BottomBarTabSpec(
               label: 'Reports',
